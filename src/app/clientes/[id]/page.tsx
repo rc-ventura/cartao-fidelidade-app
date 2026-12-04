@@ -3,10 +3,9 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { formatDate, plural, type Card } from "@/lib/types";
-import {
-  addPet, addStay, deleteClient, deletePet, deleteRedemption, deleteStay, redeem, updateClient,
-} from "../../actions";
+import { addPet, addStay, deleteClient, deletePet, deleteStay, updateClient } from "../../actions";
 import { CopyButton } from "../../copy-button";
+import { WhatsAppButton } from "../../whatsapp-button";
 import { ErrorBanner, Nav } from "../../nav";
 import { Stamps } from "../../stamps";
 
@@ -18,24 +17,16 @@ async function siteOrigin() {
   return `${proto}://${host}`;
 }
 
-function whatsappLink(phone: string | null, text: string) {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  const number = digits && !digits.startsWith("55") ? `55${digits}` : digits;
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
-}
-
 export default async function ClientPage({ params, searchParams }: PageProps<"/clientes/[id]">) {
   const { id } = await params;
   const { erro } = await searchParams;
   const supabase = await supabaseServer();
 
-  const [{ data: client }, { data: summary }, { data: pets }, { data: stays }, { data: redemptions }] =
+  const [{ data: client }, { data: summary }, { data: pets }] =
     await Promise.all([
       supabase.from("clients").select("*").eq("id", id).maybeSingle(),
       supabase.rpc("my_loyalty_summary", { p_client_id: id }),
       supabase.from("pets").select("*").eq("client_id", id).order("created_at"),
-      supabase.from("stays").select("*").eq("client_id", id).order("check_in", { ascending: false }),
-      supabase.from("redemptions").select("*").eq("client_id", id).order("redeemed_on", { ascending: false }),
     ]);
   if (!client || !summary) notFound();
 
@@ -43,12 +34,13 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   const cardUrl = `${await siteOrigin()}/c/${client.public_token}`;
   const message =
     `Oi, ${client.name}! Seu cartão fidelidade da ${card.business_name}: ` +
-    (card.available > 0
-      ? `você tem ${plural(card.available, "diária grátis", "diárias grátis")}! 🎁 `
+    (card.next_is_free
+      ? `na próxima diária você ganha 1 grátis! 🎁 `
       : `${card.progress}/${card.nights_per_reward} diárias, faltam ${card.missing} para a grátis. `) +
     cardUrl;
   const today = new Date().toISOString().slice(0, 10);
   const perPet = card.count_mode === "pet";
+  const stays = card.stays;
 
   return (
     <>
@@ -62,23 +54,15 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           <Stamps card={card} />
           <p className="center">
             {plural(card.total_nights, "diária", "diárias")} no total.{" "}
-            {card.available > 0
-              ? `🎁 ${plural(card.available, "diária grátis disponível", "diárias grátis disponíveis")}.`
-              : `Faltam ${plural(card.missing, "diária", "diárias")} para a próxima grátis.`}
+            {card.next_is_free
+              ? "🎁 A próxima diária é grátis!"
+              : `Faltam ${plural(card.missing, "diária", "diárias")} para a grátis.`}
           </p>
           <div className="row wrap center-row">
             <CopyButton text={cardUrl} />
-            <a className="button" href={whatsappLink(client.phone, message)} target="_blank" rel="noreferrer">
-              Enviar no WhatsApp
-            </a>
+            <WhatsAppButton phone={client.phone} message={message} />
             <a className="button" href={cardUrl} target="_blank" rel="noreferrer">Ver cartão</a>
           </div>
-          {card.available > 0 && (
-            <form action={redeem} className="row center-row top-gap">
-              <input type="hidden" name="client_id" value={id} />
-              <button className="primary">Marcar diária grátis como usada</button>
-            </form>
-          )}
         </section>
 
         <section className="card">
@@ -104,53 +88,32 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             <button className="primary full">Registrar</button>
           </form>
           <p className="muted small">
-            Cada noite conta 1 diária{perPet ? " por pet" : ", não importa quantos pets"}. Mude em Ajustes.
+            Cada noite conta 1 diária{perPet ? " por pet" : ", não importa quantos pets"}. Depois de {card.nights_per_reward} diárias, a seguinte é grátis automaticamente.
           </p>
         </section>
 
         <section className="card">
           <h2>Hospedagens</h2>
-          {stays?.length ? (
+          {stays.length ? (
             <ul className="plain">
-              {stays.map((s) => {
-                const nights =
-                  (Date.parse(s.check_out) - Date.parse(s.check_in)) / 86_400_000 * (perPet ? s.pets_count : 1);
-                return (
-                  <li key={s.id} className="row between">
-                    <span>
-                      {formatDate(s.check_in)} → {formatDate(s.check_out)} ·{" "}
-                      <strong>{plural(nights, "diária", "diárias")}</strong>
-                      {s.notes && <span className="muted small"> · {s.notes}</span>}
-                    </span>
-                    <form action={deleteStay}>
-                      <input type="hidden" name="client_id" value={id} />
-                      <input type="hidden" name="stay_id" value={s.id} />
-                      <button className="link danger" aria-label="Apagar hospedagem">apagar</button>
-                    </form>
-                  </li>
-                );
-              })}
+              {stays.map((st) => (
+                <li key={st.id} className="row between">
+                  <span>
+                    {formatDate(st.check_in)} → {formatDate(st.check_out)} ·{" "}
+                    <strong>{plural(st.nights, "diária", "diárias")}</strong>
+                    {st.free > 0 && <span className="tag">🎁 {st.free} grátis → cobrar {st.paid}</span>}
+                  </span>
+                  <form action={deleteStay}>
+                    <input type="hidden" name="client_id" value={id} />
+                    <input type="hidden" name="stay_id" value={st.id} />
+                    <button className="link danger" aria-label="Apagar hospedagem">apagar</button>
+                  </form>
+                </li>
+              ))}
             </ul>
           ) : (
             <p className="muted">Nenhuma hospedagem registrada.</p>
           )}
-          {redemptions?.length ? (
-            <>
-              <h3>Diárias grátis usadas</h3>
-              <ul className="plain">
-                {redemptions.map((r) => (
-                  <li key={r.id} className="row between">
-                    <span>🎁 {formatDate(r.redeemed_on)}</span>
-                    <form action={deleteRedemption}>
-                      <input type="hidden" name="client_id" value={id} />
-                      <input type="hidden" name="redemption_id" value={r.id} />
-                      <button className="link danger">desfazer</button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
         </section>
 
         <section className="card">

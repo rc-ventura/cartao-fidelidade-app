@@ -13,21 +13,19 @@ const Paw = () => (
 );
 
 export function Stamps({ card }: { card: Card }) {
-  // Cartão completo com prêmio pendente: mostra todos os carimbos cheios.
-  const filledCount = card.available > 0 && card.progress === 0 ? card.nights_per_reward : card.progress;
-  const slots = Array.from({ length: card.nights_per_reward }, (_, i) => i < filledCount);
+  const slots = Array.from({ length: card.nights_per_reward }, (_, i) => i < card.progress);
   return (
     <div
       className="stamps"
       role="img"
-      aria-label={`${filledCount} de ${card.nights_per_reward} carimbos`}
+      aria-label={`${card.progress} de ${card.nights_per_reward} carimbos`}
     >
       {slots.map((filled, i) => (
         <span key={i} className={filled ? "stamp filled" : "stamp"}>
           {filled ? <Paw /> : i + 1}
         </span>
       ))}
-      <span className="stamp reward" title="Diária grátis">
+      <span className={card.next_is_free ? "stamp reward ready" : "stamp reward"} title="Diária grátis">
         🎁
       </span>
     </div>

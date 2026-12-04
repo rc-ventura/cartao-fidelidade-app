@@ -6,7 +6,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
   const { erro, ok } = await searchParams;
   const supabase = await supabaseServer();
   const { data } = await supabase.from("settings").select("*").maybeSingle();
-  const s = data ?? { nights_per_reward: 7, count_mode: "stay", business_name: "Hospedagem Pet" };
+  const s = data ?? { nights_per_reward: 7, count_mode: "pet", business_name: "Hospedagem Pet" };
 
   return (
     <>
@@ -21,22 +21,22 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
             <input name="business_name" defaultValue={s.business_name} />
           </label>
           <label>
-            Diárias para ganhar 1 grátis
+            Diárias pagas até a próxima ser grátis
             <input name="nights_per_reward" type="number" min={1} defaultValue={s.nights_per_reward} />
           </label>
           <fieldset>
             <legend>Como contar a diária</legend>
             <label className="inline">
-              <input type="radio" name="count_mode" value="stay" defaultChecked={s.count_mode !== "pet"} />
-              Por estadia: 1 noite = 1 diária, não importa quantos pets
+              <input type="radio" name="count_mode" value="pet" defaultChecked={s.count_mode !== "stay"} />
+              Por pet (padrão): 1 noite com 2 pets = 2 diárias
             </label>
             <label className="inline">
-              <input type="radio" name="count_mode" value="pet" defaultChecked={s.count_mode === "pet"} />
-              Por pet: 1 noite com 2 pets = 2 diárias
+              <input type="radio" name="count_mode" value="stay" defaultChecked={s.count_mode === "stay"} />
+              Por estadia: 1 noite = 1 diária, não importa quantos pets
             </label>
           </fieldset>
           <p className="muted small">
-            Mudanças valem para todo o histórico: os cartões são recalculados na hora.
+            Depois das diárias pagas, a seguinte é grátis automaticamente (com 7: a 8ª). Mudanças valem para todo o histórico.
           </p>
           <button className="primary">Salvar</button>
         </form>

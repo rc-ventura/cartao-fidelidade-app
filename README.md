@@ -8,11 +8,15 @@ cliente, para mandar no WhatsApp, que mostra os carimbos e quanto falta.
 
 ## Como funciona
 
-- **Diárias** = noites entre entrada e saída (`check_out - check_in`).
-- **Modo de contagem** (Ajustes): *por estadia* (padrão: 1 noite = 1 diária, qualquer número de pets)
-  ou *por pet* (1 noite com 2 pets = 2 diárias). Mudar o modo recalcula todo o histórico.
-- **Prêmios** = `floor(diárias / N)`; disponíveis = prêmios − resgates. O botão "Marcar diária grátis
-  como usada" registra um resgate. A diária grátis não é lançada como hospedagem (não gera carimbo).
+- **Diárias** = noites entre entrada e saída. Padrão: **por pet** (1 noite com 2 pets = 2 diárias);
+  em Ajustes dá para trocar para "por estadia". Mudar o modo recalcula todo o histórico.
+- **Diária grátis automática:** depois de N diárias pagas (padrão 7), a seguinte é grátis. O ciclo é de N+1:
+  as diárias 8, 16, 24... são grátis. Dentro de cada hospedagem o painel mostra quantas são grátis e
+  quantas cobrar. Não há resgate manual nem acúmulo: acontece na própria hospedagem.
+- Todas as hospedagens de clientes diretos contam. A contagem segue a data de entrada, então registrar
+  uma hospedagem antiga recalcula tudo.
+- **WhatsApp:** o botão abre o WhatsApp Web no computador (ou o app no celular) na conversa do cliente,
+  com a mensagem e o link do cartão prontos. Precisa do WhatsApp cadastrado no cliente.
 - **Link público** `/c/<token>`: token aleatório de 128 bits. Anônimos não leem nenhuma tabela;
   só a função `public_card(token)` devolve o cartão daquele cliente.
 - Todo o cálculo está no banco (`loyalty_summary` em `supabase/schema.sql`), usado pelo painel e pelo link.
@@ -40,5 +44,5 @@ npm run dev
 
 ## Testes do banco
 
-`supabase/test.sql` testa contagem, modo por pet, resgate, RLS entre usuários e o link público.
+`supabase/test.sql` testa a contagem (ciclos, estadias que cruzam ciclos, modo por pet), RLS entre usuários e o link público.
 Ele **grava dados**: rode só num banco de teste (com o schema `auth` do Supabase ou um stub).

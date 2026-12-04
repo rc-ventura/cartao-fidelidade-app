@@ -100,28 +100,13 @@ export async function deleteStay(form: FormData) {
   revalidatePath(`/clientes/${str(form, "client_id")}`);
 }
 
-export async function redeem(form: FormData) {
-  const id = str(form, "client_id");
-  const supabase = await supabaseServer();
-  const { data } = await supabase.rpc("my_loyalty_summary", { p_client_id: id });
-  if (!data || data.available < 1) fail(`/clientes/${id}`, "Este cliente não tem diária grátis disponível.");
-  await supabase.from("redemptions").insert({ client_id: id, notes: opt(form, "notes") });
-  revalidatePath(`/clientes/${id}`);
-}
-
-export async function deleteRedemption(form: FormData) {
-  const supabase = await supabaseServer();
-  await supabase.from("redemptions").delete().eq("id", str(form, "redemption_id"));
-  revalidatePath(`/clientes/${str(form, "client_id")}`);
-}
-
 export async function saveSettings(form: FormData) {
   const supabase = await supabaseServer();
   const { data: claims } = await supabase.auth.getClaims();
   const { error } = await supabase.from("settings").upsert({
     owner_id: claims?.claims.sub,
     nights_per_reward: Math.max(1, Number(str(form, "nights_per_reward")) || 7),
-    count_mode: str(form, "count_mode") === "pet" ? "pet" : "stay",
+    count_mode: str(form, "count_mode") === "stay" ? "stay" : "pet",
     business_name: str(form, "business_name") || "Hospedagem Pet",
     updated_at: new Date().toISOString(),
   });

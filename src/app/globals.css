@@ -111,3 +111,6 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 @media (max-width: 420px) {
   .grid { grid-template-columns: 1fr; }
 }
+.button.disabled { color: var(--muted); cursor: not-allowed; }
+.stamp.reward.ready { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.tag { background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; white-space: nowrap; }

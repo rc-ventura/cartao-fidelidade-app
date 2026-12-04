@@ -7,7 +7,7 @@ export default async function Home() {
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("my_cards");
   const cards = (data ?? []) as CardWithId[];
-  const withReward = cards.filter((c) => c.available > 0).length;
+  const withReward = cards.filter((c) => c.next_is_free).length;
 
   return (
     <>
@@ -18,7 +18,7 @@ export default async function Home() {
           <Link href="/clientes/novo" className="button primary">+ Novo cliente</Link>
         </div>
         {withReward > 0 && (
-          <p className="notice">🎁 {withReward} cliente(s) com diária grátis disponível.</p>
+          <p className="notice">🎁 {withReward} cliente(s) com a próxima diária grátis.</p>
         )}
         {cards.length === 0 ? (
           <p className="muted">Nenhum cliente ainda. Cadastre o primeiro.</p>
@@ -37,7 +37,7 @@ export default async function Home() {
                     <span className="progress-text">
                       {c.progress}/{c.nights_per_reward}
                     </span>
-                    {c.available > 0 && <span className="badge">🎁 {c.available}</span>}
+                    {c.next_is_free && <span className="badge">🎁 próxima grátis</span>}
                   </div>
                   <div className="bar">
                     <span style={{ width: `${(c.progress / c.nights_per_reward) * 100}%` }} />

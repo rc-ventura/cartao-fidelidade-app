@@ -28,13 +28,13 @@ export default async function PublicCard({ params }: PageProps<"/c/[token]">) {
       <section className="card">
         <Stamps card={card} />
         <p className="center big">
-          {card.available > 0
-            ? `🎉 Você tem ${plural(card.available, "diária grátis", "diárias grátis")}!`
-            : `Faltam ${plural(card.missing, "diária", "diárias")} para ganhar 1 grátis`}
+          {card.next_is_free
+            ? "🎉 Sua próxima diária é grátis!"
+            : `Faltam ${plural(card.missing, "diária", "diárias")} para a grátis`}
         </p>
         <p className="center muted small">
-          A cada {card.nights_per_reward} diárias{card.count_mode === "pet" ? " (por pet)" : ""}, 1 diária grátis.
-          {card.redeemed > 0 && ` Já usou ${plural(card.redeemed, "diária grátis", "diárias grátis")}.`}
+          Depois de {card.nights_per_reward} diárias, a seguinte é grátis{card.count_mode === "pet" ? " (conta por pet)" : ""}.
+          {card.free_total > 0 && ` Você já ganhou ${plural(card.free_total, "diária grátis", "diárias grátis")}.`}
         </p>
       </section>
 
@@ -42,9 +42,12 @@ export default async function PublicCard({ params }: PageProps<"/c/[token]">) {
         <section className="card">
           <h2>Histórico</h2>
           <ul className="plain">
-            {card.stays.map((s, i) => (
-              <li key={i} className="row between">
-                <span>{formatDate(s.check_in)} → {formatDate(s.check_out)}</span>
+            {card.stays.map((s) => (
+              <li key={s.id} className="row between">
+                <span>
+                  {formatDate(s.check_in)} → {formatDate(s.check_out)}
+                  {s.free > 0 && <span className="tag">🎁 {s.free} grátis</span>}
+                </span>
                 <strong>{plural(s.nights, "diária", "diárias")}</strong>
               </li>
             ))}

@@ -1,18 +1,26 @@
 export type CountMode = "stay" | "pet";
 
+export type Stay = {
+  id: string;
+  check_in: string;
+  check_out: string;
+  nights: number; // diárias da estadia (já considera o modo por pet)
+  free: number; // diárias grátis dentro da estadia
+  paid: number; // diárias a cobrar
+};
+
 export type Card = {
   client_name: string;
   business_name: string;
   count_mode: CountMode;
-  nights_per_reward: number;
+  nights_per_reward: number; // diárias pagas antes da grátis
   total_nights: number;
-  earned: number;
-  redeemed: number;
-  available: number;
-  progress: number;
+  free_total: number;
+  progress: number; // carimbos do ciclo atual (0..N)
   missing: number;
+  next_is_free: boolean; // a próxima diária já é grátis
   pets: string[];
-  stays: { check_in: string; check_out: string; nights: number }[];
+  stays: Stay[];
 };
 
 export type CardWithId = Card & { id: string; phone: string | null };
