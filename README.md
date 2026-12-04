@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cartão fidelidade de hospedagem pet
 
-## Getting Started
+App web, mobile-first, para contar diárias de hospedagem por cliente e liberar diárias grátis
+(padrão: 7 diárias = 1 grátis). Painel com login só para o cuidador e um link público por
+cliente, para mandar no WhatsApp, que mostra os carimbos e quanto falta.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router, Server Actions) + Supabase (Postgres, Auth, RLS) + Vercel.
+
+## Como funciona
+
+- **Diárias** = noites entre entrada e saída (`check_out - check_in`).
+- **Modo de contagem** (Ajustes): *por estadia* (padrão: 1 noite = 1 diária, qualquer número de pets)
+  ou *por pet* (1 noite com 2 pets = 2 diárias). Mudar o modo recalcula todo o histórico.
+- **Prêmios** = `floor(diárias / N)`; disponíveis = prêmios − resgates. O botão "Marcar diária grátis
+  como usada" registra um resgate. A diária grátis não é lançada como hospedagem (não gera carimbo).
+- **Link público** `/c/<token>`: token aleatório de 128 bits. Anônimos não leem nenhuma tabela;
+  só a função `public_card(token)` devolve o cartão daquele cliente.
+- Todo o cálculo está no banco (`loyalty_summary` em `supabase/schema.sql`), usado pelo painel e pelo link.
+
+## Colocar no ar (≈15 min, tudo gratuito)
+
+1. **Supabase**: crie um projeto em supabase.com. No *SQL Editor*, cole e rode `supabase/schema.sql`.
+2. **Seu usuário**: *Authentication → Users → Add user* (e-mail e senha, marque *auto confirm*).
+   Depois, em *Authentication → Sign In / Providers*, desligue **Allow new users to sign up**,
+   para ninguém mais criar conta.
+3. **Chaves**: *Project Settings → API*: copie a URL e a *publishable key* (ou a `anon` legada).
+4. **GitHub + Vercel**: suba este código num repositório, importe na Vercel e configure as variáveis:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `NEXT_PUBLIC_SITE_URL` (opcional, ex.: `https://meu-cartao.vercel.app`; sem ela usa o domínio da requisição)
+5. Abra o site, entre com seu e-mail e senha, e vá em **Ajustes** para pôr o nome do seu negócio.
+
+## Rodar localmente
 
 ```bash
+cp .env.example .env.local   # preencha com as chaves do Supabase
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Testes do banco
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`supabase/test.sql` testa contagem, modo por pet, resgate, RLS entre usuários e o link público.
+Ele **grava dados**: rode só num banco de teste (com o schema `auth` do Supabase ou um stub).

@@ -1,69 +1,53 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { supabaseServer } from "@/lib/supabase";
+import type { CardWithId } from "@/lib/types";
+import { Nav } from "./nav";
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.rpc("my_cards");
+  const cards = (data ?? []) as CardWithId[];
+  const withReward = cards.filter((c) => c.available > 0).length;
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <Nav />
+      <main className="page">
+        <div className="row between">
+          <h1>Clientes</h1>
+          <Link href="/clientes/novo" className="button primary">+ Novo cliente</Link>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        {withReward > 0 && (
+          <p className="notice">🎁 {withReward} cliente(s) com diária grátis disponível.</p>
+        )}
+        {cards.length === 0 ? (
+          <p className="muted">Nenhum cliente ainda. Cadastre o primeiro.</p>
+        ) : (
+          <ul className="list">
+            {cards.map((c) => (
+              <li key={c.id}>
+                <Link href={`/clientes/${c.id}`} className="card client-row">
+                  <div>
+                    <strong>{c.client_name}</strong>
+                    <span className="muted small">
+                      {c.pets.length ? c.pets.join(", ") : "sem pets cadastrados"}
+                    </span>
+                  </div>
+                  <div className="right">
+                    <span className="progress-text">
+                      {c.progress}/{c.nights_per_reward}
+                    </span>
+                    {c.available > 0 && <span className="badge">🎁 {c.available}</span>}
+                  </div>
+                  <div className="bar">
+                    <span style={{ width: `${(c.progress / c.nights_per_reward) * 100}%` }} />
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </main>
-    </div>
+    </>
   );
 }

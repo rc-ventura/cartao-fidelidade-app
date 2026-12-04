@@ -1,0 +1,158 @@
+-- Cartão fidelidade de hospedagem pet
+-- Rode este arquivo uma vez no SQL Editor do Supabase.
+
+create extension if not exists pgcrypto;
+
+-- Configurações do programa (uma linha por cuidador)
+create table if not exists settings (
+  owner_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  nights_per_reward int not null default 7 check (nights_per_reward > 0),
+  -- 'stay': a estadia conta 1 diária por noite, não importa quantos pets
+  -- 'pet' : cada pet conta 1 diária por noite
+  count_mode text not null default 'stay' check (count_mode in ('stay', 'pet')),
+  business_name text not null default 'Hospedagem Pet',
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists clients (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null check (length(trim(name)) > 0),
+  phone text,
+  notes text,
+  -- token do link público: 128 bits aleatórios, não adivinhável
+  public_token text not null unique default encode(gen_random_bytes(16), 'hex'),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists pets (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id uuid not null references clients(id) on delete cascade,
+  name text not null check (length(trim(name)) > 0),
+  species text,
+  created_at timestamptz not null default now()
+);
+
+-- Hospedagens pagas. Diárias = check_out - check_in (noites).
+create table if not exists stays (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id uuid not null references clients(id) on delete cascade,
+  check_in date not null,
+  check_out date not null,
+  pets_count int not null default 1 check (pets_count > 0),
+  notes text,
+  created_at timestamptz not null default now(),
+  check (check_out > check_in)
+);
+
+-- Resgates de diária grátis
+create table if not exists redemptions (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id uuid not null references clients(id) on delete cascade,
+  redeemed_on date not null default current_date,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists pets_client_idx on pets(client_id);
+create index if not exists stays_client_idx on stays(client_id);
+create index if not exists redemptions_client_idx on redemptions(client_id);
+
+-- RLS: cada cuidador só enxerga o que é dele. Anônimos não leem nada direto.
+alter table settings enable row level security;
+alter table clients enable row level security;
+alter table pets enable row level security;
+alter table stays enable row level security;
+alter table redemptions enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['settings','clients'] loop
+    execute format('drop policy if exists owner_all on %I', t);
+    execute format(
+      'create policy owner_all on %I for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid())', t);
+  end loop;
+  -- Pets, hospedagens e resgates: também exige que o cliente seja do mesmo cuidador
+  foreach t in array array['pets','stays','redemptions'] loop
+    execute format('drop policy if exists owner_all on %I', t);
+    execute format(
+      'create policy owner_all on %I for all to authenticated using (owner_id = auth.uid()) '
+      'with check (owner_id = auth.uid() and exists (select 1 from clients c where c.id = client_id and c.owner_id = auth.uid()))', t);
+  end loop;
+end $$;
+
+-- Diárias que contam para a fidelidade em uma hospedagem
+create or replace function stay_nights(s stays, mode text)
+returns int language sql immutable as $$
+  select (s.check_out - s.check_in) * case when mode = 'pet' then s.pets_count else 1 end
+$$;
+
+-- Resumo de fidelidade de um cliente (usado pelo painel e pelo link público)
+create or replace function loyalty_summary(p_client_id uuid)
+returns json language sql stable security definer set search_path = public as $$
+  with c as (select * from clients where id = p_client_id),
+  cfg as (
+    select coalesce(s.nights_per_reward, 7) as per_reward,
+           coalesce(s.count_mode, 'stay') as mode,
+           coalesce(s.business_name, 'Hospedagem Pet') as business_name
+    from c left join settings s on s.owner_id = c.owner_id
+  ),
+  tot as (
+    select coalesce(sum(stay_nights(st, cfg.mode)), 0)::int as nights
+    from cfg, stays st where st.client_id = p_client_id
+  ),
+  red as (select count(*)::int as used from redemptions where client_id = p_client_id)
+  select json_build_object(
+    'client_name', c.name,
+    'business_name', cfg.business_name,
+    'count_mode', cfg.mode,
+    'nights_per_reward', cfg.per_reward,
+    'total_nights', tot.nights,
+    'earned', tot.nights / cfg.per_reward,
+    'redeemed', red.used,
+    'available', tot.nights / cfg.per_reward - red.used,
+    'progress', tot.nights % cfg.per_reward,
+    'missing', cfg.per_reward - tot.nights % cfg.per_reward,
+    'pets', coalesce((select json_agg(p.name order by p.created_at) from pets p where p.client_id = p_client_id), '[]'::json),
+    'stays', coalesce((
+      select json_agg(json_build_object(
+        'check_in', st.check_in, 'check_out', st.check_out,
+        'nights', stay_nights(st, cfg.mode)) order by st.check_in desc)
+      from stays st where st.client_id = p_client_id), '[]'::json)
+  )
+  from c, cfg, tot, red
+$$;
+
+-- Ninguém chama loyalty_summary direto; só pelas duas funções abaixo.
+revoke all on function loyalty_summary(uuid) from public, anon, authenticated;
+
+-- Painel: resumo de um cliente do próprio cuidador logado
+create or replace function my_loyalty_summary(p_client_id uuid)
+returns json language sql stable security definer set search_path = public as $$
+  select loyalty_summary(id) from clients where id = p_client_id and owner_id = auth.uid()
+$$;
+revoke all on function my_loyalty_summary(uuid) from public, anon;
+grant execute on function my_loyalty_summary(uuid) to authenticated;
+
+-- Link público: recebe o token e devolve só o cartão daquele cliente
+create or replace function public_card(p_token text)
+returns json language sql stable security definer set search_path = public as $$
+  select loyalty_summary(id) from clients where public_token = p_token
+$$;
+revoke all on function public_card(text) from public;
+grant execute on function public_card(text) to anon, authenticated;
+
+-- Painel: todos os cartões do cuidador logado (lista da tela inicial)
+create or replace function my_cards()
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(
+    loyalty_summary(c.id)::jsonb || jsonb_build_object('id', c.id, 'phone', c.phone)
+    order by c.name), '[]'::json)
+  from clients c where c.owner_id = auth.uid()
+$$;
+revoke all on function my_cards() from public, anon;
+grant execute on function my_cards() to authenticated;

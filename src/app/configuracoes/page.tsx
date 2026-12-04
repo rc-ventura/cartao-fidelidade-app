@@ -1,0 +1,46 @@
+import { supabaseServer } from "@/lib/supabase";
+import { saveSettings } from "../actions";
+import { ErrorBanner, Nav } from "../nav";
+
+export default async function SettingsPage({ searchParams }: PageProps<"/configuracoes">) {
+  const { erro, ok } = await searchParams;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("settings").select("*").maybeSingle();
+  const s = data ?? { nights_per_reward: 7, count_mode: "stay", business_name: "Hospedagem Pet" };
+
+  return (
+    <>
+      <Nav />
+      <main className="page narrow">
+        <h1>Ajustes</h1>
+        <ErrorBanner message={erro as string | undefined} />
+        {ok && <p className="notice">Salvo ✓</p>}
+        <form action={saveSettings} className="card form">
+          <label>
+            Nome que aparece no cartão
+            <input name="business_name" defaultValue={s.business_name} />
+          </label>
+          <label>
+            Diárias para ganhar 1 grátis
+            <input name="nights_per_reward" type="number" min={1} defaultValue={s.nights_per_reward} />
+          </label>
+          <fieldset>
+            <legend>Como contar a diária</legend>
+            <label className="inline">
+              <input type="radio" name="count_mode" value="stay" defaultChecked={s.count_mode !== "pet"} />
+              Por estadia: 1 noite = 1 diária, não importa quantos pets
+            </label>
+            <label className="inline">
+              <input type="radio" name="count_mode" value="pet" defaultChecked={s.count_mode === "pet"} />
+              Por pet: 1 noite com 2 pets = 2 diárias
+            </label>
+          </fieldset>
+          <p className="muted small">
+            Mudanças valem para todo o histórico: os cartões são recalculados na hora.
+          </p>
+          <button className="primary">Salvar</button>
+        </form>
+      </main>
+    </>
+  );
+}

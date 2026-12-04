@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-};
+// Todas as telas dependem de sessão ou do token do cliente, então ficam
+// dinâmicas. Cache Components desligado para manter o modelo simples.
+const nextConfig: NextConfig = {};
 
 export default nextConfig;
