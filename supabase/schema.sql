@@ -3,7 +3,8 @@
 -- exceto as constraints novas de stays, que só entram em tabela recém-criada.
 
 create extension if not exists pgcrypto;
-create extension if not exists btree_gist; -- para impedir hospedagens sobrepostas
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions; -- impede hospedagens sobrepostas
 
 -- Configurações do programa (uma linha por cuidador)
 create table if not exists settings (
