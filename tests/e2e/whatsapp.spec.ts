@@ -31,13 +31,13 @@ test.describe("Botão de WhatsApp", () => {
     await deleteClient(page, url);
   });
 
-  test("a mensagem muda quando a próxima diária é grátis", async ({ page }) => {
+  test("a mensagem muda quando há diária grátis de saldo", async ({ page }) => {
     const url = await createClient(page, { name: uniqueName("wa-gratis"), phone: "11 98765-4321", pets: "Thor" });
     await addStay(page, { from: "2026-10-01", to: "2026-10-08", pets: 1 });
     await giftReady(page);
 
     const href = new URL((await page.getByRole("link", { name: "Enviar no WhatsApp" }).getAttribute("href"))!);
-    expect(href.searchParams.get("text")).toContain("a sua próxima diária é grátis! 🎁");
+    expect(href.searchParams.get("text")).toContain("você tem 1 diária grátis para a próxima hospedagem! 🎁");
     await deleteClient(page, url);
   });
 });

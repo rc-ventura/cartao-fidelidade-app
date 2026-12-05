@@ -61,15 +61,18 @@ test.describe("Cartão do cliente (link público)", () => {
     const url = await createClient(page, { name: uniqueName("pub-hist"), pets: "Thor, Mel" });
     await addStay(page, { from: "2026-10-01", to: "2026-10-04", pets: 2 }); // 6
     await expectStay(page, "2026-10-01", "2026-10-04");
-    await addStay(page, { from: "2026-11-10", to: "2026-11-12", pets: 2 }); // +4: a 8ª cai na noite de 10/11
+    await addStay(page, { from: "2026-11-10", to: "2026-11-12", pets: 2 }); // +4 = 10 pagas: saldo 1, contador 3
     await expectStay(page, "2026-11-10", "2026-11-12");
+    await addStay(page, { from: "2026-12-01", to: "2026-12-03", pets: 2 }); // 4: usa o saldo na noite de 01/12
+    await expectStay(page, "2026-12-01", "2026-12-03");
     const { ctx, page: cli } = await comoCliente(browser, await publicLink(page));
-    const estadia = cli.getByRole("listitem").filter({ hasText: "10/11/2026 → 12/11/2026" });
+    const estadia = cli.getByRole("listitem").filter({ hasText: "01/12/2026 → 03/12/2026" });
     await expect(estadia).toContainText("4 diárias");
-    await expect(estadia).toContainText("🎁 10/11");
+    await expect(estadia).toContainText("🎁 01/12");
+    await expect(cli.getByRole("listitem").filter({ hasText: "10/11/2026" })).not.toContainText("🎁");
     await expect(cli.getByRole("listitem").filter({ hasText: "01/10/2026" })).not.toContainText("grátis");
-    // 10 diárias no total: a 8ª foi grátis, sobram 2 no ciclo novo
-    await expect(cli.getByRole("progressbar", { name: "2 de 7 diárias" })).toBeVisible();
+    // 13 pagas no total: 1 grátis já usada em dezembro, contador em 6
+    await expect(cli.getByRole("progressbar", { name: "6 de 7 diárias" })).toBeVisible();
     await ctx.close();
     await deleteClient(page, url);
   });
@@ -80,7 +83,7 @@ test.describe("Cartão do cliente (link público)", () => {
     await expectStay(page, "2026-10-01", "2026-10-08");
     const { ctx, page: cli } = await comoCliente(browser, await publicLink(page));
     await giftReady(cli);
-    await expect(cli.getByRole("progressbar", { name: "7 de 7 diárias" })).toBeVisible();
+    await expect(cli.getByRole("progressbar", { name: "0 de 7 diárias" })).toBeVisible();
     await ctx.close();
     await deleteClient(page, url);
   });

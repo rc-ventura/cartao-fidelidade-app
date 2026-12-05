@@ -44,7 +44,8 @@ export function Ring({ card, size = 124 }: { card: Card; size?: number }) {
 
 /** Progresso (anel) → presente. O presente só acende quando a próxima diária é grátis. */
 export function Hero({ card, size }: { card: Card; size?: number }) {
-  const ready = card.next_is_free;
+  const credits = card.credits ?? 0;
+  const ready = credits > 0;
   return (
     <div className="hero">
       <Ring card={card} size={size} />
@@ -54,12 +55,12 @@ export function Hero({ card, size }: { card: Card; size?: number }) {
         role="img"
         aria-label={
           ready
-            ? "Próxima diária grátis"
+            ? `${credits} ${credits === 1 ? "diária grátis" : "diárias grátis"} na próxima hospedagem`
             : `Faltam ${card.missing} ${card.missing === 1 ? "diária" : "diárias"} para a grátis`
         }
       >
         <span className="giftbox-icon" aria-hidden="true">🎁</span>
-        {ready && <span className="giftbox-tag" aria-hidden="true">Grátis!</span>}
+        {ready && <span className="giftbox-count" aria-hidden="true">{credits}</span>}
       </div>
     </div>
   );

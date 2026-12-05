@@ -16,10 +16,11 @@ export type Card = {
   count_mode: CountMode;
   nights_per_reward: number; // diárias pagas antes da grátis
   total_nights: number;
-  free_total: number;
+  free_total: number; // grátis ganhas no total
+  credits: number; // saldo de grátis para a próxima hospedagem
   progress: number; // carimbos do ciclo atual (0..N)
   missing: number;
-  next_is_free: boolean; // a próxima diária já é grátis
+  next_is_free: boolean; // há saldo (credits > 0)
   pets: string[];
   stays: Stay[];
 };

@@ -7,7 +7,7 @@ export default async function Home() {
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("my_cards");
   // quem tem a próxima diária grátis vem primeiro
-  const cards = ((data ?? []) as CardWithId[]).sort((a, b) => Number(b.next_is_free) - Number(a.next_is_free));
+  const cards = ((data ?? []) as CardWithId[]).sort((a, b) => (b.credits ?? 0) - (a.credits ?? 0));
 
   return (
     <>
@@ -31,8 +31,8 @@ export default async function Home() {
                     </span>
                   </div>
                   <div className="right">
-                    {c.next_is_free ? (
-                      <span className="badge gift" role="img" aria-label="Próxima diária grátis">🎁</span>
+                    {c.credits > 0 ? (
+                      <span className="badge gift" role="img" aria-label={`${c.credits} diária(s) grátis`}>🎁 {c.credits}</span>
                     ) : null}
                     <span className="mini-ring">
                       {c.progress}/{c.nights_per_reward}

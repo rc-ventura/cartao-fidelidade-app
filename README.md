@@ -10,9 +10,10 @@ cliente, para mandar no WhatsApp, que mostra os carimbos e quanto falta.
 
 - **Diárias** = noites entre entrada e saída. Padrão: **por pet** (1 noite com 2 pets = 2 diárias);
   em Ajustes dá para trocar para "por estadia". Mudar o modo recalcula todo o histórico.
-- **Diária grátis automática:** depois de N diárias pagas (padrão 7), a seguinte é grátis. O ciclo é de N+1:
-  as diárias 8, 16, 24... são grátis. Dentro de cada hospedagem o painel mostra quantas são grátis e
-  quantas cobrar. Não há resgate manual nem acúmulo: acontece na própria hospedagem.
+- **Diária grátis em saldo:** a cada N diárias pagas (padrão 7) o cliente ganha 1 diária grátis, que fica
+  guardada no presente (com contador) e **acumula**, sem validade. Ela nunca sai na mesma hospedagem em que foi
+  ganha: abate as primeiras diárias da **próxima**. Ex.: 10 diárias numa hospedagem = presente 1 + contador 3/7.
+  Não há resgate manual: o painel mostra quantas são grátis e quantas cobrar em cada hospedagem.
 - Todas as hospedagens de clientes diretos contam. A contagem segue a data de entrada, então registrar
   uma hospedagem antiga recalcula tudo.
 - **WhatsApp:** o botão abre o WhatsApp Web no computador (ou o app no celular) na conversa do cliente,
@@ -31,7 +32,10 @@ cliente, para mandar no WhatsApp, que mostra os carimbos e quanto falta.
 4. **GitHub + Vercel**: suba este código num repositório, importe na Vercel e configure as variáveis:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `NEXT_PUBLIC_SITE_URL` (opcional, ex.: `https://meu-cartao.vercel.app`; sem ela usa o domínio da requisição)
+   - `NEXT_PUBLIC_SITE_URL` (opcional, ex.: `https://meu-cartao.vercel.app`; sem ela usa o domínio de produção da Vercel)
+   - **Link do cartão sem login:** o cliente abre `/c/<token>` sem entrar no app, mas as **prévias** da Vercel
+     (`…-git-…vercel.app`) pedem login da Vercel. Mande sempre o link do domínio de produção. Se até ele pedir
+     login: Vercel → *Settings → Deployment Protection* → **Vercel Authentication: Disabled** (ou "Only Preview Deployments").
 5. Abra o site, entre com seu e-mail e senha, e vá em **Ajustes** para pôr o nome do seu negócio.
 
 ## Rodar localmente

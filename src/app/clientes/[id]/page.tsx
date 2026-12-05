@@ -9,8 +9,11 @@ import { WhatsAppButton } from "../../whatsapp-button";
 import { ErrorBanner, Nav } from "../../nav";
 import { Hero } from "../../reward";
 
+// Endereço do link que vai para o cliente. Precisa ser o site PÚBLICO: as prévias da Vercel (…-git-…vercel.app)
+// pedem login da Vercel, então preferimos o domínio de produção, mesmo quando o painel é aberto numa prévia.
 async function siteOrigin() {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? "https";
@@ -34,8 +37,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   const cardUrl = `${await siteOrigin()}/c/${client.public_token}`;
   const message =
     `Oi, ${client.name}! Seu cartão fidelidade da ${card.business_name}: ` +
-    (card.next_is_free
-      ? `a sua próxima diária é grátis! 🎁 `
+    (card.credits > 0
+      ? `você tem ${card.credits === 1 ? "1 diária grátis" : `${card.credits} diárias grátis`} para a próxima hospedagem! 🎁 `
       : `${card.progress}/${card.nights_per_reward} diárias, faltam ${card.missing} para a grátis. `) +
     cardUrl;
   // data de hoje no horário de Brasília (não em UTC)

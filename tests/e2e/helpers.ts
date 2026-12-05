@@ -68,9 +68,10 @@ export function summary(page: Page) {
   return page.locator("section.card").first();
 }
 
-/** Presente aceso: a próxima diária é grátis. */
-export async function giftReady(page: Page) {
-  await expect(page.getByRole("img", { name: "Próxima diária grátis" }).first()).toBeVisible();
+/** Presente aceso: n diárias grátis de saldo para a próxima hospedagem. */
+export async function giftReady(page: Page, n = 1) {
+  const name = `${n} ${n === 1 ? "diária grátis" : "diárias grátis"} na próxima hospedagem`;
+  await expect(page.getByRole("img", { name }).first()).toBeVisible();
 }
 
 /** Presente apagado: faltam N diárias. */
