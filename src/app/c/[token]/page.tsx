@@ -41,7 +41,7 @@ export default async function PublicCard({ params }: PageProps<"/c/[token]">) {
                   <span>{formatDate(s.check_in)} → {formatDate(s.check_out)}</span>
                   {s.free > 0 && (
                     <span className="stay-chips">
-                      {s.free_dates.map((d) => (
+                      {(s.free_dates ?? []).map((d) => (
                         <span key={d} className="chip gift" title="Diária grátis">🎁 {formatDay(d)}</span>
                       ))}
                     </span>

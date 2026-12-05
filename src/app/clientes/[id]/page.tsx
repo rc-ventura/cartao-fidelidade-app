@@ -92,7 +92,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                     <span>{formatDate(st.check_in)} → {formatDate(st.check_out)}</span>
                     <span className="stay-chips">
                       <span className="chip">{plural(st.nights, "diária", "diárias")}</span>
-                      {st.free_dates.map((d) => (
+                      {(st.free_dates ?? []).map((d) => (
                         <span key={d} className="chip gift" title="Diária grátis">🎁 {formatDay(d)}</span>
                       ))}
                       {st.free > 0 && <span className="chip">cobrar {st.paid}</span>}
