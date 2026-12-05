@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-## Testes do banco
+## Testes
 
-`supabase/test.sql` testa a contagem (ciclos, estadias que cruzam ciclos, modo por pet), RLS entre usuários e o link público.
-Ele **grava dados**: rode só num banco de teste (com o schema `auth` do Supabase ou um stub).
+`npm test` roda a lógica e as regras do banco; `npm run test:e2e` roda o fluxo completo no navegador.
+Detalhes, variáveis e o que cada teste garante em [tests/README.md](tests/README.md).
