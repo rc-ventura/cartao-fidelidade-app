@@ -103,7 +103,7 @@ returns json language sql stable security definer set search_path = public as $$
     from c left join settings s on s.owner_id = c.owner_id
   ),
   seq as (
-    select st.id, st.check_in, st.check_out, cfg.n,
+    select st.id, st.check_in, st.check_out, st.pets_count, cfg.n, cfg.mode,
            stay_nights(st, cfg.mode) as units,
            coalesce(sum(stay_nights(st, cfg.mode)) over (
              order by st.check_in, st.created_at, st.id
@@ -130,7 +130,14 @@ returns json language sql stable security definer set search_path = public as $$
     'stays', coalesce((
       select json_agg(json_build_object(
         'id', ps.id, 'check_in', ps.check_in, 'check_out', ps.check_out,
-        'nights', ps.units, 'free', ps.free, 'paid', ps.units - ps.free)
+        'nights', ps.units, 'free', ps.free, 'paid', ps.units - ps.free,
+        -- noites em que cai a diária grátis (a diária nº k*(N+1) do cliente)
+        'free_dates', coalesce((
+          select json_agg(distinct ps.check_in + (
+            case when ps.mode = 'pet'
+                 then ceil((k * (ps.n + 1) - ps.before)::numeric / ps.pets_count)::int
+                 else k * (ps.n + 1) - ps.before end - 1))
+          from generate_series(ps.before / (ps.n + 1) + 1, (ps.before + ps.units) / (ps.n + 1)) k), '[]'::json))
         order by ps.check_in desc) from per_stay ps), '[]'::json)
   )
   from c, cfg, tot

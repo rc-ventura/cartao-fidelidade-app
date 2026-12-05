@@ -7,6 +7,7 @@ export type Stay = {
   nights: number; // diárias da estadia (já considera o modo por pet)
   free: number; // diárias grátis dentro da estadia
   paid: number; // diárias a cobrar
+  free_dates: string[]; // noites em que caiu a diária grátis
 };
 
 export type Card = {
@@ -32,4 +33,16 @@ export function formatDate(iso: string) {
 
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "2026-11-10" -> "10/11" */
+export function formatDay(iso: string) {
+  const [, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}`;
+}
+
+/** "noite de 10/11" ou "noites de 10/11 e 12/11" */
+export function freeNightsLabel(dates: string[]) {
+  const d = dates.map(formatDay);
+  return d.length === 1 ? `noite de ${d[0]}` : `noites de ${d.slice(0, -1).join(", ")} e ${d[d.length - 1]}`;
 }

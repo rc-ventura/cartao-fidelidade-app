@@ -6,8 +6,8 @@ import { Nav } from "./nav";
 export default async function Home() {
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("my_cards");
-  const cards = (data ?? []) as CardWithId[];
-  const withReward = cards.filter((c) => c.next_is_free).length;
+  // quem tem a próxima diária grátis vem primeiro
+  const cards = ((data ?? []) as CardWithId[]).sort((a, b) => Number(b.next_is_free) - Number(a.next_is_free));
 
   return (
     <>
@@ -17,9 +17,6 @@ export default async function Home() {
           <h1>Clientes</h1>
           <Link href="/clientes/novo" className="button primary">+ Novo cliente</Link>
         </div>
-        {withReward > 0 && (
-          <p className="notice">🎁 {withReward} cliente(s) com a próxima diária grátis.</p>
-        )}
         {cards.length === 0 ? (
           <p className="muted">Nenhum cliente ainda. Cadastre o primeiro.</p>
         ) : (
@@ -34,10 +31,12 @@ export default async function Home() {
                     </span>
                   </div>
                   <div className="right">
-                    <span className="progress-text">
+                    {c.next_is_free ? (
+                      <span className="badge gift" role="img" aria-label="Próxima diária grátis">🎁</span>
+                    ) : null}
+                    <span className="mini-ring">
                       {c.progress}/{c.nights_per_reward}
                     </span>
-                    {c.next_is_free && <span className="badge">🎁 próxima grátis</span>}
                   </div>
                   <div className="bar">
                     <span style={{ width: `${(c.progress / c.nights_per_reward) * 100}%` }} />

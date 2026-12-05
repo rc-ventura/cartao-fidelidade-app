@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createClient, deleteClient, publicLink, uniqueName } from "./helpers";
+import { addStay, createClient, deleteClient, giftReady, publicLink, uniqueName } from "./helpers";
 
 test.describe("Botão de WhatsApp", () => {
   test("com telefone: abre o WhatsApp Web na conversa, com mensagem e link do cartão", async ({ page }) => {
@@ -33,14 +33,11 @@ test.describe("Botão de WhatsApp", () => {
 
   test("a mensagem muda quando a próxima diária é grátis", async ({ page }) => {
     const url = await createClient(page, { name: uniqueName("wa-gratis"), phone: "11 98765-4321", pets: "Thor" });
-    await page.getByLabel("Entrada").fill("2026-10-01");
-    await page.getByLabel("Saída").fill("2026-10-08");
-    await page.getByLabel("Pets nesta estadia").fill("1");
-    await page.getByRole("button", { name: "Registrar", exact: true }).click();
-    await expect(page.getByText("A próxima diária é grátis!")).toBeVisible();
+    await addStay(page, { from: "2026-10-01", to: "2026-10-08", pets: 1 });
+    await giftReady(page);
 
     const href = new URL((await page.getByRole("link", { name: "Enviar no WhatsApp" }).getAttribute("href"))!);
-    expect(href.searchParams.get("text")).toContain("na próxima diária você ganha 1 grátis! 🎁");
+    expect(href.searchParams.get("text")).toContain("a sua próxima diária é grátis! 🎁");
     await deleteClient(page, url);
   });
 });

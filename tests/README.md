@@ -36,7 +36,7 @@ Tudo roda numa transação que termina em `ROLLBACK`: não fica nenhum dado. Sai
 
 ## O que cada camada garante
 
-**Banco (89 verificações)**
+**Banco (92 verificações)**
 - Ciclo: 1, 6, 7 (próxima grátis), 8 (grátis, zera), 9, 15, 16, 24 diárias.
 - Por pet x por estadia; estadia que cruza ciclos; hospedagem antiga lançada depois; apagar recalcula; mudar o 7 recalcula.
 - Travas: saída <= entrada, > 90 noites, 0 ou 11 pets, período sobreposto, nomes vazios; estadias coladas são aceitas.
@@ -44,7 +44,7 @@ Tudo roda numa transação que termina em `ROLLBACK`: não fica nenhum dado. Sai
 - Link público: token certo/errado/vazio/injeção de SQL/parcial; não vaza telefone, observações, token nem dono.
 - Anônimo não lê nem escreve nada; um usuário não vê nem altera dados de outro, nem lança hospedagem no cliente alheio.
 
-**Navegador (38 testes)**
+**Navegador (39 testes)**
 - Visitante nas rotas do painel vai para o login; senha errada; e-mail inexistente (mesma mensagem); Sair.
 - Cadastro mínimo e completo, editar, pets, excluir com confirmação.
 - Diárias 6, 7, 8, estadia longa, apagar, ordem, por estadia, ciclo de 3; mensagens de erro das travas.

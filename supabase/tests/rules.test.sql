@@ -117,9 +117,9 @@ select t.stay(:ana, '2026-11-10', '2026-11-11', 2);  -- +2 = 8
 select t.eq('por pet: 8 diárias, 1 grátis', t.sum(:ana)->>'free_total', '1');
 select t.eq('por pet: ciclo zerou', t.sum(:ana)->>'progress', '0');
 select t.eq('estadia 2: 2 diárias, 1 grátis e 1 paga',
-  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":1,"paid":1}'::jsonb);
+  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":1,"paid":1,"free_dates":["2026-11-10"]}'::jsonb);
 select t.eq('estadia 1: 6 diárias pagas, nenhuma grátis',
-  (t.sum(:ana)->'stays'->1)::jsonb - 'id', '{"check_in":"2026-10-01","check_out":"2026-10-04","nights":6,"free":0,"paid":6}'::jsonb);
+  (t.sum(:ana)->'stays'->1)::jsonb - 'id', '{"check_in":"2026-10-01","check_out":"2026-10-04","nights":6,"free":0,"paid":6,"free_dates":[]}'::jsonb);
 select t.eq('histórico vem do mais novo para o mais antigo', (t.sum(:ana)->'stays'->0->>'check_in'), '2026-11-10');
 
 insert into settings (owner_id, count_mode) values (auth.uid(), 'stay');
@@ -128,10 +128,15 @@ select t.eq('por estadia: sem grátis ainda', t.sum(:ana)->>'free_total', '0');
 update settings set count_mode = 'pet' where owner_id = auth.uid();
 select t.eq('voltar para por pet recalcula o histórico', t.sum(:ana)->>'total_nights', '8');
 
+-- Em qual noite caiu a grátis (2 pets: a 8ª diária cai na 1ª noite da estadia 2, idx 2 de 4 => noite 1)
+select t.eq('estadia 2: a grátis caiu na noite de 10/11', ((t.sum(:ana)->'stays'->0)::jsonb)->'free_dates', '["2026-11-10"]'::jsonb);
+select t.eq('estadia 1: sem grátis, sem datas', ((t.sum(:ana)->'stays'->1)::jsonb)->'free_dates', '[]'::jsonb);
+
 -- ===== 4. Estadia longa que cruza ciclos =====
 select t.stay(:ana, '2026-12-01', '2026-12-21', 1);  -- +20 => 28 no total
 select t.eq('28 diárias => 3 grátis (8, 16, 24)', t.sum(:ana)->>'free_total', '3');
 select t.eq('28 diárias => 4 no ciclo atual', t.sum(:ana)->>'progress', '4');
+select t.eq('estadia longa: as grátis caem nas noites 8 e 16 (01/12 + 7 e + 15)', ((t.sum(:ana)->'stays'->0)::jsonb)->'free_dates', '["2026-12-08","2026-12-16"]'::jsonb);
 select t.eq('estadia longa: 2 grátis dentro dela',
   (t.sum(:ana)->'stays'->0->>'free')::int, 2);
 
