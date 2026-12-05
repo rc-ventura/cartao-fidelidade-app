@@ -8,7 +8,7 @@ test.describe("Clientes e pets", () => {
 
     await expect(page.getByText("🐾 Thor")).toBeVisible();
     await expect(page.getByText("🐾 Mel")).toBeVisible();
-    await expect(page.getByText("Nenhuma hospedagem registrada.")).toBeVisible();
+    await expect(page.getByText("Nenhuma hospedagem ainda.")).toBeVisible();
 
     await page.goto("/");
     const card = page.getByRole("link", { name: new RegExp(name) });

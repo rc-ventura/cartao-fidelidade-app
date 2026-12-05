@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
-import { formatDate, plural, type Card } from "@/lib/types";
-import { Stamps } from "../../stamps";
+import { formatDate, formatDay, plural, type Card } from "@/lib/types";
+import { Hero } from "../../reward";
 
 export const metadata: Metadata = {
   title: "Meu cartão fidelidade",
@@ -22,31 +22,30 @@ export default async function PublicCard({ params }: PageProps<"/c/[token]">) {
   return (
     <main className="page narrow public">
       <p className="muted small center">{card.business_name}</p>
-      <h1 className="center">Olá, {firstName}! 🐾</h1>
-      {card.pets.length > 0 && <p className="center muted">Cartão de {card.pets.join(" e ")}</p>}
+      <h1 className="center">Olá, {firstName}</h1>
+      {card.pets.length > 0 && <p className="center muted">{card.pets.join(" · ")}</p>}
 
       <section className="card">
-        <Stamps card={card} />
-        <p className="center big">
-          {card.next_is_free
-            ? "🎉 Sua próxima diária é grátis!"
-            : `Faltam ${plural(card.missing, "diária", "diárias")} para a grátis`}
-        </p>
-        <p className="center muted small">
-          Depois de {card.nights_per_reward} diárias, a seguinte é grátis{card.count_mode === "pet" ? " (conta por pet)" : ""}.
-          {card.free_total > 0 && ` Você já ganhou ${plural(card.free_total, "diária grátis", "diárias grátis")}.`}
+        <Hero card={card} size={132} />
+        <p className="center muted small top-gap">
+          {card.nights_per_reward} diárias = 🎁 1 grátis
         </p>
       </section>
 
       {card.stays.length > 0 && (
         <section className="card">
-          <h2>Histórico</h2>
-          <ul className="plain">
+          <ul className="plain stay-list">
             {card.stays.map((s) => (
-              <li key={s.id} className="row between">
-                <span>
-                  {formatDate(s.check_in)} → {formatDate(s.check_out)}
-                  {s.free > 0 && <span className="tag">🎁 {s.free} grátis</span>}
+              <li key={s.id}>
+                <span className="stay-main">
+                  <span>{formatDate(s.check_in)} → {formatDate(s.check_out)}</span>
+                  {s.free > 0 && (
+                    <span className="stay-chips">
+                      {(s.free_dates ?? []).map((d) => (
+                        <span key={d} className="chip gift" title="Diária grátis">🎁 {formatDay(d)}</span>
+                      ))}
+                    </span>
+                  )}
                 </span>
                 <strong>{plural(s.nights, "diária", "diárias")}</strong>
               </li>

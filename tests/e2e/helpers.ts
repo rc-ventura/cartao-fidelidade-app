@@ -52,7 +52,7 @@ export async function addStay(
 ) {
   await page.getByLabel("Entrada").fill(s.from);
   await page.getByLabel("Saída").fill(s.to);
-  if (s.pets !== undefined) await page.getByLabel("Pets nesta estadia").fill(String(s.pets));
+  if (s.pets !== undefined) await page.getByLabel("Pets", { exact: true }).fill(String(s.pets));
   await page.getByRole("button", { name: "Registrar", exact: true }).click();
 }
 
@@ -63,13 +63,26 @@ export async function expectStay(page: Page, from: string, to: string) {
   await expect(page.getByText(`${br(from)} → ${br(to)}`)).toBeVisible();
 }
 
-/** Texto do resumo no topo do cartão do cliente (painel). */
+/** Cartão de fidelidade no topo da página do cliente (painel): destaque, barra e total. */
 export function summary(page: Page) {
-  return page.locator("section.card p.center").first();
+  return page.locator("section.card").first();
 }
 
-export async function stamps(page: Page, filled: number, total = 7) {
-  await expect(page.getByRole("img", { name: `${filled} de ${total} carimbos` })).toBeVisible();
+/** Presente aceso: n diárias grátis de saldo para a próxima hospedagem. */
+export async function giftReady(page: Page, n = 1) {
+  const name = `${n} ${n === 1 ? "diária grátis" : "diárias grátis"} na próxima hospedagem`;
+  await expect(page.getByRole("img", { name }).first()).toBeVisible();
+}
+
+/** Presente apagado: faltam N diárias. */
+export async function giftMissing(page: Page, n: number) {
+  const name = `Faltam ${n} ${n === 1 ? "diária" : "diárias"} para a grátis`;
+  await expect(page.getByRole("img", { name })).toBeVisible();
+}
+
+/** Anel "N de 7 diárias" rumo à próxima grátis. */
+export async function progress(page: Page, filled: number, total = 7) {
+  await expect(page.getByRole("progressbar", { name: `${filled} de ${total} diárias` })).toBeVisible();
 }
 
 export async function publicLink(page: Page) {

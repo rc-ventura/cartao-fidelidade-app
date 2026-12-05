@@ -95,16 +95,6 @@ button.danger { color: var(--danger); }
 .bar { grid-column: 1 / -1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent); }
 
-.stamps {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 10px; margin: 4px 0 16px; justify-items: center;
-}
-.stamp {
-  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-  border: 2px dashed var(--border); color: var(--muted); font-size: 0.85rem;
-}
-.stamp.filled { border: 2px solid var(--accent); background: var(--accent); color: #fff; }
-.stamp.reward { border: 2px solid var(--accent); background: var(--accent-soft); font-size: 1.3rem; }
 .public h1 { margin-top: 0; }
 details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 
@@ -112,5 +102,33 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
   .grid { grid-template-columns: 1fr; }
 }
 .button.disabled { color: var(--muted); cursor: not-allowed; }
-.stamp.reward.ready { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
 .tag { background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; white-space: nowrap; }
+
+/* Cartão: anel de progresso + presente */
+.hero { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 0 4px; }
+.hero-arrow { font-size: 2rem; color: var(--border); line-height: 1; }
+.ring { position: relative; flex: none; }
+.ring svg { width: 100%; height: 100%; }
+.arc { fill: none; stroke: var(--border); stroke-width: 9; stroke-linecap: round; transition: stroke 0.3s; }
+.arc.on { stroke: var(--accent); }
+.ring-num { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; align-content: center; flex-wrap: wrap; gap: 1px; padding-top: 30%; }
+.ring-num strong { font-size: 2.6rem; line-height: 1; }
+.ring-num span { font-size: 1rem; color: var(--muted); }
+.giftbox { position: relative; width: 104px; height: 104px; border-radius: 28px; display: grid; place-items: center; background: var(--bg); border: 2px dashed var(--border); }
+.giftbox-icon { font-size: 3rem; filter: grayscale(1); opacity: 0.35; }
+.giftbox.ready { background: var(--accent-soft); border: 2px solid var(--accent); animation: pulse 2s ease-in-out infinite; }
+.giftbox.ready .giftbox-icon { filter: none; opacity: 1; }
+.giftbox-count { position: absolute; top: -10px; right: -10px; min-width: 34px; height: 34px; padding: 0 8px; display: grid; place-items: center; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: 1.15rem; border: 3px solid var(--bg); }
+.giftbox-tag { position: absolute; bottom: -12px; background: var(--accent); color: #fff; font-weight: 700; font-size: 0.85rem; padding: 3px 12px; border-radius: 999px; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent-soft); } 50% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .giftbox.ready { animation: none; } }
+
+.chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); white-space: nowrap; }
+.chip.gift { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; }
+.actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.stay-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.stay-main { display: flex; flex-direction: column; gap: 4px; }
+.stay-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mini-ring { display: inline-flex; align-items: baseline; gap: 1px; font-weight: 700; color: var(--accent); }
+.badge.gift { font-size: 1.1rem; padding: 2px 10px; }
