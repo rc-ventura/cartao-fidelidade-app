@@ -1,7 +1,9 @@
 -- Cartão fidelidade de hospedagem pet
--- Rode este arquivo uma vez no SQL Editor do Supabase.
+-- Rode este arquivo no SQL Editor do Supabase. Pode rodar de novo sem perder dados,
+-- exceto as constraints novas de stays, que só entram em tabela recém-criada.
 
 create extension if not exists pgcrypto;
+create extension if not exists btree_gist; -- para impedir hospedagens sobrepostas
 
 -- Configurações do programa (uma linha por cuidador)
 create table if not exists settings (
@@ -41,16 +43,23 @@ create table if not exists stays (
   client_id uuid not null references clients(id) on delete cascade,
   check_in date not null,
   check_out date not null,
-  pets_count int not null default 1 check (pets_count > 0),
+  pets_count int not null default 1 check (pets_count between 1 and 10),
   notes text,
   created_at timestamptz not null default now(),
-  check (check_out > check_in)
+  check (check_out > check_in),
+  -- trava contra erro de digitação (ex.: ano errado gerando centenas de diárias)
+  check (check_out - check_in <= 90),
+  -- o mesmo cliente não pode ter duas hospedagens no mesmo período (evita lançar em dobro)
+  constraint stays_no_overlap exclude using gist (client_id with =, daterange(check_in, check_out) with &&)
 );
 
 create index if not exists pets_client_idx on pets(client_id);
 create index if not exists stays_client_idx on stays(client_id);
 
--- RLS: cada cuidador só enxerga o que é dele. Anônimos não leem nada direto.
+-- Anônimos não tocam nas tabelas (o link público usa só a função public_card).
+revoke all on table settings, clients, pets, stays from anon;
+
+-- RLS: cada cuidador só enxerga o que é dele.
 alter table settings enable row level security;
 alter table clients enable row level security;
 alter table pets enable row level security;
@@ -64,7 +73,7 @@ begin
     execute format(
       'create policy owner_all on %I for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid())', t);
   end loop;
-  -- Pets, hospedagens e resgates: também exige que o cliente seja do mesmo cuidador
+  -- Pets e hospedagens: também exige que o cliente seja do mesmo cuidador
   foreach t in array array['pets','stays'] loop
     execute format('drop policy if exists owner_all on %I', t);
     execute format(
@@ -75,7 +84,7 @@ end $$;
 
 -- Diárias que contam para a fidelidade em uma hospedagem
 create or replace function stay_nights(s stays, mode text)
-returns int language sql immutable as $$
+returns int language sql immutable set search_path = public as $$
   select (s.check_out - s.check_in) * case when mode = 'pet' then s.pets_count else 1 end
 $$;
 

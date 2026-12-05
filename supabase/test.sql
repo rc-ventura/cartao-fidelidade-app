@@ -70,3 +70,23 @@ select 'T17 saída = entrada:';
 insert into stays (client_id, check_in, check_out) values (:c, '2026-12-05', '2026-12-05');
 rollback to c1;
 rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+savepoint d1;
+select 'T18 hospedagem sobreposta (deve falhar):';
+insert into stays (client_id, check_in, check_out) values (:c, '2026-10-03', '2026-10-06');
+rollback to d1;
+select 'T19 hospedagem colada (saída = entrada da outra) é permitida: ' || count(*) from (
+  select 1 from (select 1) x) y;
+insert into stays (client_id, check_in, check_out) values (:c, '2026-10-08', '2026-10-09');
+savepoint d2;
+select 'T20 estadia de 120 noites (deve falhar):';
+insert into stays (client_id, check_in, check_out) values (:c, '2027-01-01', '2027-05-01');
+rollback to d2;
+savepoint d3;
+select 'T21 pets_count 0 (deve falhar):';
+insert into stays (client_id, check_in, check_out, pets_count) values (:c, '2027-06-01', '2027-06-02', 0);
+rollback to d3;
+rollback;

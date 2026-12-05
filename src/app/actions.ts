@@ -90,7 +90,15 @@ export async function addStay(form: FormData) {
     pets_count: Math.max(1, Number(str(form, "pets_count")) || 1),
     notes: opt(form, "notes"),
   });
-  if (error) fail(`/clientes/${id}`, "Não foi possível registrar a hospedagem.");
+  if (error) {
+    const msg =
+      error.code === "23P01"
+        ? "Já existe uma hospedagem desse cliente nesse período."
+        : error.code === "23514"
+          ? "Confira as datas (máx. 90 noites) e o número de pets (1 a 10)."
+          : "Não foi possível registrar a hospedagem.";
+    fail(`/clientes/${id}`, msg);
+  }
   revalidatePath(`/clientes/${id}`);
 }
 

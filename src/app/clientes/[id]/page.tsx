@@ -79,7 +79,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             </label>
             <label>
               Pets nesta estadia
-              <input type="number" name="pets_count" min={1} defaultValue={Math.max(1, pets?.length ?? 1)} />
+              <input type="number" name="pets_count" min={1} max={10} defaultValue={Math.max(1, pets?.length ?? 1)} />
             </label>
             <label className="full">
               Observação
