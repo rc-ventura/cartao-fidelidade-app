@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase";
 import type { CardWithId } from "@/lib/types";
-import { Nav } from "./nav";
+import { ClientList } from "./client-list";
+import { Icon } from "./icons";
+import { Header, TabBar } from "./nav";
 
 export default async function Home() {
   const supabase = await supabaseServer();
@@ -11,42 +13,25 @@ export default async function Home() {
 
   return (
     <>
-      <Nav />
+      <Header
+        title="Clientes"
+        action={<Link href="/clientes/novo" className="icon-button" aria-label="Novo cliente"><Icon name="novo" /></Link>}
+      />
       <main className="page">
-        <div className="row between">
-          <h1>Clientes</h1>
-          <Link href="/clientes/novo" className="button primary">+ Novo cliente</Link>
-        </div>
         {cards.length === 0 ? (
-          <p className="muted">Nenhum cliente ainda. Cadastre o primeiro.</p>
+          <div className="empty">
+            <p className="muted">Nenhum cliente ainda.</p>
+            <Link href="/clientes/novo" className="button primary">Cadastrar o primeiro</Link>
+          </div>
         ) : (
-          <ul className="list">
-            {cards.map((c) => (
-              <li key={c.id}>
-                <Link href={`/clientes/${c.id}`} className="card client-row">
-                  <div>
-                    <strong>{c.client_name}</strong>
-                    <span className="muted small">
-                      {c.pets.length ? c.pets.join(", ") : "sem pets cadastrados"}
-                    </span>
-                  </div>
-                  <div className="right">
-                    {c.credits > 0 ? (
-                      <span className="badge gift" role="img" aria-label={`${c.credits} diária(s) grátis`}>🎁 {c.credits}</span>
-                    ) : null}
-                    <span className="mini-ring">
-                      {c.progress}/{c.nights_per_reward}
-                    </span>
-                  </div>
-                  <div className="bar">
-                    <span style={{ width: `${(c.progress / c.nights_per_reward) * 100}%` }} />
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ClientList
+            clients={cards.map((c) => ({
+              id: c.id, name: c.client_name, pets: c.pets, credits: c.credits ?? 0, progress: c.progress, goal: c.nights_per_reward,
+            }))}
+          />
         )}
       </main>
+      <TabBar active="clientes" />
     </>
   );
 }

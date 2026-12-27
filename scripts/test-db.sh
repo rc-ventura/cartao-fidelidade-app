@@ -15,4 +15,8 @@ if [ "$("${PSQL[@]}" -Atc "select to_regclass('public.stays') is not null")" != 
   echo "• Aplicando supabase/schema.sql"
   "${PSQL[@]}" -f supabase/schema.sql 2>&1 | grep -v NOTICE || true
 fi
+if [ "$("${PSQL[@]}" -Atc "select to_regclass('public.petlove_bookings') is not null")" != "t" ]; then
+  echo "• Aplicando supabase/migrations/2026-12-27_financeiro.sql"
+  "${PSQL[@]}" -f supabase/migrations/2026-12-27_financeiro.sql 2>&1 | grep -v NOTICE || true
+fi
 "${PSQL[@]}" -f supabase/tests/rules.test.sql
