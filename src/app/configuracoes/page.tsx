@@ -1,4 +1,5 @@
 import { supabaseServer } from "@/lib/supabase";
+import { centsToInput } from "@/lib/pricing";
 import { saveSettings } from "../actions";
 import { ErrorBanner, Nav } from "../nav";
 
@@ -6,7 +7,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
   const { erro, ok } = await searchParams;
   const supabase = await supabaseServer();
   const { data } = await supabase.from("settings").select("*").maybeSingle();
-  const s = data ?? { nights_per_reward: 7, count_mode: "pet", business_name: "Hospedagem Pet" };
+  const s = data ?? { nights_per_reward: 7, count_mode: "pet", business_name: "Hospedagem Pet", daily_rate_cents: 0 };
 
   return (
     <>
@@ -19,6 +20,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
           <label>
             Nome que aparece no cartão
             <input name="business_name" defaultValue={s.business_name} />
+          </label>
+          <label>
+            Valor da diária (R$)
+            <input
+              name="daily_rate" inputMode="decimal" placeholder="ex.: 80,00"
+              defaultValue={s.daily_rate_cents ? centsToInput(s.daily_rate_cents) : ""}
+            />
+            <span className="small">A calculadora usa este valor ao registrar a hospedagem (diárias grátis não são cobradas).</span>
           </label>
           <label>
             Diárias pagas até a próxima ser grátis

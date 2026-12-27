@@ -6,6 +6,7 @@ export function Nav() {
     <nav className="nav">
       <Link href="/" className="brand">🐾 Fidelidade</Link>
       <div className="nav-links">
+        <Link href="/financeiro">Financeiro</Link>
         <Link href="/configuracoes">Ajustes</Link>
         <form action={logout}>
           <button className="link">Sair</button>

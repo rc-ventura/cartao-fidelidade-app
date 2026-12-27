@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { formatDate, formatDay, plural, type Card } from "@/lib/types";
-import { addPet, addStay, deleteClient, deletePet, deleteStay, updateClient } from "../../actions";
+import { centsToInput, formatBRL } from "@/lib/pricing";
+import { addPet, deleteClient, deletePet, deleteStay, updateClient, updateStayAmount } from "../../actions";
+import { StayForm } from "../../stay-form";
 import { CopyButton } from "../../copy-button";
 import { WhatsAppButton } from "../../whatsapp-button";
 import { ErrorBanner, Nav } from "../../nav";
@@ -25,11 +27,13 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   const { erro } = await searchParams;
   const supabase = await supabaseServer();
 
-  const [{ data: client }, { data: summary }, { data: pets }] =
+  const [{ data: client }, { data: summary }, { data: pets }, { data: amounts }, { data: settings }] =
     await Promise.all([
       supabase.from("clients").select("*").eq("id", id).maybeSingle(),
       supabase.rpc("my_loyalty_summary", { p_client_id: id }),
       supabase.from("pets").select("*").eq("client_id", id).order("created_at"),
+      supabase.from("stays").select("id, amount_cents").eq("client_id", id),
+      supabase.from("settings").select("daily_rate_cents").maybeSingle(),
     ]);
   if (!client || !summary) notFound();
 
@@ -44,6 +48,11 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   // data de hoje no horário de Brasília (não em UTC)
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const stays = card.stays;
+  // valor cobrado de cada hospedagem (null = registrada antes da calculadora)
+  const amountOf = new Map<string, number | null>(
+    ((amounts ?? []) as { id: string; amount_cents: number | null }[]).map((a) => [a.id, a.amount_cents]),
+  );
+  const rateCents: number = settings?.daily_rate_cents ?? 0;
 
   return (
     <>
@@ -64,26 +73,16 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         </section>
 
         <section className="card">
-          <form action={addStay} className="form grid">
-            <input type="hidden" name="client_id" value={id} />
-            <label>
-              Entrada
-              <input type="date" name="check_in" required defaultValue={today} />
-            </label>
-            <label>
-              Saída
-              <input type="date" name="check_out" required />
-            </label>
-            <label>
-              Pets
-              <input type="number" name="pets_count" min={1} max={10} defaultValue={Math.max(1, pets?.length ?? 1)} />
-            </label>
-            <label className="full">
-              Observação
-              <input name="notes" placeholder="opcional" />
-            </label>
-            <button className="primary full">Registrar</button>
-          </form>
+          <StayForm
+            key={`${stays.length}-${stays[0]?.id ?? ""}`}
+            clientId={id}
+            today={today}
+            defaultPets={Math.max(1, pets?.length ?? 1)}
+            mode={card.count_mode}
+            nightsPerReward={card.nights_per_reward}
+            rateCents={rateCents}
+            history={stays.map((st) => ({ check_in: st.check_in, nights: st.nights }))}
+          />
         </section>
 
         <section className="card">
@@ -100,6 +99,24 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                       ))}
                       {st.free > 0 && <span className="chip">cobrar {st.paid}</span>}
                     </span>
+                    <details className="amount">
+                      <summary>
+                        {amountOf.get(st.id) == null ? (
+                          <span className="muted small">sem valor ✎</span>
+                        ) : (
+                          <span className="money">{formatBRL(amountOf.get(st.id)!)} ✎</span>
+                        )}
+                      </summary>
+                      <form action={updateStayAmount} className="row">
+                        <input type="hidden" name="client_id" value={id} />
+                        <input type="hidden" name="stay_id" value={st.id} />
+                        <input
+                          name="amount" inputMode="decimal" aria-label="Valor cobrado"
+                          defaultValue={centsToInput(amountOf.get(st.id) ?? (rateCents > 0 ? st.paid * rateCents : null))}
+                        />
+                        <button className="button">Salvar</button>
+                      </form>
+                    </details>
                   </span>
                   <form action={deleteStay}>
                     <input type="hidden" name="client_id" value={id} />

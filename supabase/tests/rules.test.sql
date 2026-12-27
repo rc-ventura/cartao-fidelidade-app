@@ -230,6 +230,58 @@ select t.eq('my_cards traz o id', (my_cards()->0->>'id')::uuid, :ana::uuid);
 select t.eq('my_cards tem next_is_free para o selo da lista', my_cards()->0->>'next_is_free', 'false');
 select t.throws('Rafael não chama loyalty_summary direto', format('select loyalty_summary(%L)', :ana), '42501');
 
+-- ===== 13. Financeiro: valor da diária, valor da hospedagem e prints do Petlove =====
+select t.login(:rafael);
+insert into settings (nights_per_reward) values (7) on conflict (owner_id) do nothing;
+update settings set daily_rate_cents = 8000;
+select t.eq('valor da diária fica gravado', (select daily_rate_cents from settings), 8000);
+select t.throws('valor da diária negativo é recusado', 'update settings set daily_rate_cents = -1', '23514');
+select t.eq('hospedagem antiga fica sem valor (null)', (select count(*) from stays where amount_cents is null and client_id = :ana) > 0, true);
+select t.stay(:ana, '2031-01-01', '2031-01-03');
+update stays set amount_cents = 16000 where client_id = :ana and check_in = '2031-01-01';
+select t.eq('valor cobrado fica gravado na hospedagem', (select amount_cents from stays where client_id = :ana and check_in = '2031-01-01'), 16000);
+select t.throws('valor cobrado negativo é recusado', format('update stays set amount_cents = -5 where client_id = %L', :ana), '23514');
+select t.eq('o link público não mostra valores', (public_card((select public_token from clients where id = :ana))::jsonb)::text like '%16000%' or (public_card((select public_token from clients where id = :ana))::jsonb)::text like '%amount%', false);
+
+insert into petlove_reports (period_kind, year, month, net_cents, fees_cents) values ('month', 2026, 11, 123456, 2000);
+insert into petlove_reports (period_kind, year, net_cents) values ('year', 2026, 999900);
+select t.eq('print do mês e do ano gravados', (select count(*) from petlove_reports), 2::bigint);
+select t.eq('print do ano fica com mês 0', (select month from petlove_reports where period_kind = 'year'), 0);
+select t.throws('o mesmo mês não entra duas vezes', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 2026, 11, 1)$$, '23505');
+select t.throws('o mesmo ano não entra duas vezes', $$insert into petlove_reports (period_kind, year, net_cents) values ('year', 2026, 1)$$, '23505');
+select t.throws('print de mês precisa de mês 1..12', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 2026, 13, 1)$$, '23514');
+select t.throws('print de mês sem mês é recusado', $$insert into petlove_reports (period_kind, year, net_cents) values ('month', 2026, 1)$$, '23514');
+select t.throws('print de ano com mês é recusado', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('year', 2027, 5, 1)$$, '23514');
+select t.throws('valor do Petlove negativo é recusado', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 2026, 1, -1)$$, '23514');
+select t.throws('ano absurdo é recusado', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 1999, 1, 1)$$, '23514');
+insert into petlove_bookings (code, check_in, nights, pets_count, gross_cents, net_cents) values ('ABC123', '2026-10-18', 6, 1, 60000, 45000);
+select t.throws('a mesma reserva do Petlove não entra duas vezes', $$insert into petlove_bookings (code, check_in, net_cents) values ('ABC123', '2026-10-18', 45000)$$, '23505');
+select t.throws('reserva sem código é recusada', $$insert into petlove_bookings (code, check_in, net_cents) values ('', '2026-10-18', 1)$$, '23514');
+select t.throws('reserva com valor negativo é recusada', $$insert into petlove_bookings (code, check_in, net_cents) values ('NEG', '2026-10-18', -1)$$, '23514');
+
+select t.anon();
+select t.throws('anônimo não lê prints do Petlove', 'select * from petlove_reports', '42501');
+select t.throws('anônimo não grava print do Petlove', $$insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 2026, 1, 1)$$, '42501');
+select t.throws('anônimo não lê reservas do Petlove', 'select * from petlove_bookings', '42501');
+
+select t.login(:intruso);
+select t.eq('intruso não vê os prints do Rafael', (select count(*) from petlove_reports), 0::bigint);
+select t.eq('intruso não vê o valor da diária do Rafael', (select count(*) from settings where daily_rate_cents = 8000), 0::bigint);
+select t.throws('intruso não grava print em nome do Rafael', format($$insert into petlove_reports (owner_id, period_kind, year, month, net_cents) values (%L, 'month', 2026, 1, 1)$$, :rafael), '42501');
+select t.eq('intruso não vê as reservas do Rafael', (select count(*) from petlove_bookings), 0::bigint);
+select t.throws('intruso não grava reserva em nome do Rafael', format($$insert into petlove_bookings (owner_id, code, check_in, net_cents) values (%L, 'X1', '2026-10-18', 1)$$, :rafael), '42501');
+update petlove_bookings set net_cents = 1;
+delete from petlove_bookings;
+insert into petlove_bookings (code, check_in, net_cents) values ('ABC123', '2026-10-18', 5);
+select t.eq('intruso grava a própria reserva com o mesmo código', (select count(*) from petlove_bookings), 1::bigint);
+update petlove_reports set net_cents = 1;
+delete from petlove_reports;
+insert into petlove_reports (period_kind, year, month, net_cents) values ('month', 2026, 11, 5);
+select t.eq('intruso grava o próprio mês sem bater no do Rafael', (select count(*) from petlove_reports), 1::bigint);
+select t.admin();
+select t.eq('intruso não alterou nem apagou os prints do Rafael', (select sum(net_cents) from petlove_reports where owner_id = :rafael), 1123356::bigint);
+select t.eq('intruso não alterou nem apagou as reservas do Rafael', (select sum(net_cents) from petlove_bookings where owner_id = :rafael), 45000::bigint);
+
 select t.admin();
 \echo
 \echo ===== Resultado =====

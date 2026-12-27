@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const SETTINGS_FILE = "tests/e2e/.auth/settings.json";
 export const AUTH_FILE = "tests/e2e/.auth/state.json";
 
-export type Settings = { business_name: string; nights: string; mode: "pet" | "stay" };
+export type Settings = { business_name: string; nights: string; mode: "pet" | "stay"; rate?: string };
 
 export function uniqueName(label: string) {
   return `E2E ${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -13,6 +13,7 @@ export async function setSettings(page: Page, s: Partial<Settings>) {
   await page.goto("/configuracoes");
   if (s.business_name !== undefined) await page.getByLabel("Nome que aparece no cartão").fill(s.business_name);
   if (s.nights !== undefined) await page.getByLabel(/Diárias pagas até a próxima/).fill(s.nights);
+  if (s.rate !== undefined) await page.getByLabel(/Valor da diária/).fill(s.rate);
   if (s.mode === "pet") await page.getByRole("radio", { name: /Por pet/ }).check();
   if (s.mode === "stay") await page.getByRole("radio", { name: /Por estadia/ }).check();
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -25,6 +26,7 @@ export async function readSettings(page: Page): Promise<Settings> {
     business_name: await page.getByLabel("Nome que aparece no cartão").inputValue(),
     nights: await page.getByLabel(/Diárias pagas até a próxima/).inputValue(),
     mode: (await page.getByRole("radio", { name: /Por estadia/ }).isChecked()) ? "stay" : "pet",
+    rate: await page.getByLabel(/Valor da diária/).inputValue(),
   };
 }
 
