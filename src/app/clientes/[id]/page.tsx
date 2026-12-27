@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
@@ -8,7 +7,8 @@ import { addPet, deleteClient, deletePet, deleteStay, updateClient, updateStayAm
 import { StayForm } from "../../stay-form";
 import { CopyButton } from "../../copy-button";
 import { WhatsAppButton } from "../../whatsapp-button";
-import { ErrorBanner, Nav } from "../../nav";
+import { Icon } from "../../icons";
+import { Avatar, ErrorBanner, Header, TabBar } from "../../nav";
 import { Hero } from "../../reward";
 
 // Endereço do link que vai para o cliente. Precisa ser o site PÚBLICO: as prévias da Vercel (…-git-…vercel.app)
@@ -56,23 +56,28 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
 
   return (
     <>
-      <Nav />
+      <Header title="Cliente" back={{ href: "/", label: "Clientes" }} />
       <main className="page">
-        <Link href="/" className="muted small">← Clientes</Link>
-        <h1>{client.name}</h1>
         <ErrorBanner message={erro as string | undefined} />
 
         <section className="card">
+          <div className="item profile">
+            <Avatar name={client.name} />
+            <span className="item-main">
+              <h2>{client.name}</h2>
+              <span className="muted small">{plural(card.total_nights, "diária", "diárias")} no total</span>
+            </span>
+          </div>
           <Hero card={card} />
-          <p className="center muted small top-gap">{plural(card.total_nights, "diária", "diárias")}</p>
           <div className="actions">
             <CopyButton text={cardUrl} />
-            <WhatsAppButton phone={client.phone} message={message} />
             <a className="button" href={cardUrl} target="_blank" rel="noreferrer">Ver cartão</a>
+            <WhatsAppButton phone={client.phone} message={message} />
           </div>
         </section>
 
         <section className="card">
+          <h2>Nova hospedagem</h2>
           <StayForm
             key={`${stays.length}-${stays[0]?.id ?? ""}`}
             clientId={id}
@@ -86,6 +91,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         </section>
 
         <section className="card">
+          <h2>Histórico</h2>
           {stays.length ? (
             <ul className="plain stay-list">
               {stays.map((st) => (
@@ -121,13 +127,13 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                   <form action={deleteStay}>
                     <input type="hidden" name="client_id" value={id} />
                     <input type="hidden" name="stay_id" value={st.id} />
-                    <button className="link danger" aria-label="Apagar hospedagem">apagar</button>
+                    <button className="icon-button quiet" aria-label="Apagar hospedagem"><Icon name="apagar" size={20} /></button>
                   </form>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="muted center">Nenhuma hospedagem ainda.</p>
+            <p className="muted">Nenhuma hospedagem ainda.</p>
           )}
         </section>
 
@@ -140,12 +146,12 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                 <form action={deletePet}>
                   <input type="hidden" name="client_id" value={id} />
                   <input type="hidden" name="pet_id" value={p.id} />
-                  <button className="link danger">remover</button>
+                  <button className="icon-button quiet" aria-label={`remover ${p.name}`}><Icon name="apagar" size={20} /></button>
                 </form>
               </li>
             ))}
           </ul>
-          <form action={addPet} className="row wrap">
+          <form action={addPet} className="row wrap top-gap">
             <input type="hidden" name="client_id" value={id} />
             <input name="name" placeholder="Nome do pet" required />
             <input name="species" placeholder="Espécie (opcional)" />
@@ -180,6 +186,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           </form>
         </details>
       </main>
+      <TabBar active="clientes" />
     </>
   );
 }

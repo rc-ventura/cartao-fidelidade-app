@@ -102,6 +102,7 @@ test.describe("Calculadora de preço e Financeiro", () => {
     // limpar os prints de teste
     await page.goto(`/financeiro?ano=${ANO}&mes=8`);
     await expect(page.getByTestId("mes")).toContainText("R$ 1.830,00");
+    await page.getByText(`Resumos do Petlove em ${ANO}`).click();
     for (const name of [/Apagar resumo de agosto/, new RegExp(`Apagar resumo de ${ANO}`)]) {
       await page.getByRole("button", { name }).click();
       await expect(page.getByRole("button", { name })).toHaveCount(0);
@@ -135,6 +136,7 @@ test.describe("Calculadora de preço e Financeiro", () => {
     await page.goto(`/financeiro?ano=${ANO}&mes=10`);
     await expect(page.getByTestId("mes")).toContainText("R$ 525,00");
     await expect(page.getByTestId("ano")).toContainText("R$ 525,00");
+    await page.getByText(`Reservas do Petlove em ${ANO}`).click();
     await expect(page.getByText("Taxa do Petlove: R$ 175,00 de R$ 700,00 (25%)")).toBeVisible();
 
     for (const code of ["E2EAA1", "E2EBB2"]) {

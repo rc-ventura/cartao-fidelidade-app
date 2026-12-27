@@ -3,7 +3,8 @@ import { supabaseServer } from "@/lib/supabase";
 import { MONTHS, MONTHS_FULL, share, summarizeYear, type PetloveBooking, type PetloveReport } from "@/lib/finance";
 import { formatBRL, nightsBetween, stayUnits } from "@/lib/pricing";
 import { deletePetloveBooking, deletePetloveReport } from "../actions";
-import { Nav } from "../nav";
+import { Icon } from "../icons";
+import { Header, TabBar } from "../nav";
 
 type StayRow = { check_in: string; check_out: string; pets_count: number; amount_cents: number | null };
 
@@ -25,14 +26,17 @@ function Totals({ label, app, petlove, testid }: { label: string; app: number; p
     <section className="card" data-testid={testid}>
       <h2>{label}</h2>
       <p className="money-big">{formatBRL(total)}</p>
-      <div className="money-rows">
-        <span><i className="dot dot-app" /> No app <strong>{formatBRL(app)}</strong> <span className="muted small">{share(app, total)}%</span></span>
-        <span>
-          <i className="dot dot-petlove" /> Petlove{" "}
-          {petlove === null ? <span className="muted small">nada importado</span> : <><strong>{formatBRL(petlove)}</strong> <span className="muted small">{share(petlove, total)}%</span></>}
-        </span>
-      </div>
       <Split app={app} petlove={petlove ?? 0} />
+      <dl className="kv">
+        <div>
+          <dt><i className="dot dot-app" /> No app {total > 0 && <span className="small">{share(app, total)}%</span>}</dt>
+          <dd>{formatBRL(app)}</dd>
+        </div>
+        <div>
+          <dt><i className="dot dot-petlove" /> Petlove {petlove !== null && total > 0 && <span className="small">{share(petlove, total)}%</span>}</dt>
+          <dd>{petlove === null ? <span className="muted small">nada importado</span> : formatBRL(petlove)}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
@@ -75,26 +79,21 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
 
   return (
     <>
-      <Nav />
+      <Header title="Financeiro" />
       <main className="page">
-        <div className="row between">
-          <h1>Financeiro</h1>
-          <Link href={`/financeiro/petlove?ano=${year}&mes=${month}`} className="button">Importar Petlove</Link>
-        </div>
-
         <div className="row between month-nav">
-          <Link href={prev} className="button" aria-label="Mês anterior">‹</Link>
+          <Link href={prev} className="icon-button" aria-label="Mês anterior"><Icon name="voltar" size={20} /></Link>
           <strong>{MONTHS_FULL[month - 1]} de {year}</strong>
-          <Link href={next} className="button" aria-label="Próximo mês">›</Link>
+          <Link href={next} className="icon-button" aria-label="Próximo mês"><Icon name="abrir" size={20} /></Link>
         </div>
 
-        <Totals label={`Mês: ${MONTHS_FULL[month - 1]}`} app={m.app} petlove={m.petlove} testid="mes" />
+        <Totals label="Total do mês" app={m.app} petlove={m.petlove} testid="mes" />
         <p className="muted small center">
           No app: {m.appStays} {m.appStays === 1 ? "hospedagem" : "hospedagens"}, {m.appUnits} {m.appUnits === 1 ? "diária" : "diárias"}
           {m.appUnits > 0 && m.app > 0 ? ` · média ${formatBRL(Math.round(m.app / m.appUnits))}/diária` : ""}
         </p>
 
-        <Totals label={`Ano: ${year}${year === ty ? " até agora" : ""}`} app={y.app} petlove={y.petlove} testid="ano" />
+        <Totals label={`Total de ${year}${year === ty ? " até agora" : ""}`} app={y.app} petlove={y.petlove} testid="ano" />
         {y.petloveSource === "year" && y.petloveUnassigned > 0 && (
           <p className="muted small center">
             Petlove do ano pelo resumo anual; {formatBRL(y.petloveUnassigned)} sem detalhe por mês (não aparece mês a mês).
@@ -106,6 +105,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
             Abra o cliente e toque em “sem valor ✎” no histórico para preencher.
           </p>
         )}
+
+        <Link href={`/financeiro/petlove?ano=${year}&mes=${month}`} className="card item">
+          <Icon name="importar" />
+          <strong className="item-main">Importar do Petlove</strong>
+          <Icon name="abrir" size={18} />
+        </Link>
 
         <section className="card">
           <h2>Mês a mês</h2>
@@ -121,10 +126,10 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
                   <td>{r.petlove === null ? "–" : formatBRL(r.petlove)}</td>
                   <td>
                     <strong>{r.total ? formatBRL(r.total) : "–"}</strong>
-                    <span className="mini-bar" aria-hidden="true">
+                    {r.total > 0 && <span className="mini-bar" aria-hidden="true">
                       <span className="split-app" style={{ width: `${(r.app / maxMonth) * 100}%` }} />
                       <span className="split-petlove" style={{ width: `${((r.petlove ?? 0) / maxMonth) * 100}%` }} />
-                    </span>
+                    </span>}
                   </td>
                 </tr>
               ))}
@@ -144,8 +149,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
           </div>
         </section>
 
-        <section className="card">
-          <h2>Reservas do Petlove em {year}</h2>
+        <details className="card">
+          <summary>Reservas do Petlove em {year}{yearBookings.length > 0 && <span className="pill-count">{yearBookings.length}</span>}</summary>
           {yearBookings.length === 0 ? (
             <p className="muted">Nenhuma ainda. <Link href={`/financeiro/petlove?ano=${year}&mes=${month}`} className="underline">Importar reservas</Link></p>
           ) : (
@@ -159,7 +164,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
                   </span>
                   <form action={deletePetloveBooking}>
                     <input type="hidden" name="booking_id" value={b.id} />
-                    <button className="link danger" aria-label={`Apagar reserva ${b.code}`}>apagar</button>
+                    <button className="icon-button quiet" aria-label={`Apagar reserva ${b.code}`}><Icon name="apagar" size={20} /></button>
                   </form>
                 </li>
               ))}
@@ -176,10 +181,10 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
               Em {overridden.map((r) => MONTHS_FULL[r.month - 1]).join(", ")} vale o resumo do mês; as reservas não somam em cima dele.
             </p>
           )}
-        </section>
+        </details>
 
-        <section className="card">
-          <h2>Resumos do Petlove em {year}</h2>
+        <details className="card">
+          <summary>Resumos do Petlove em {year}{yearReports.length > 0 && <span className="pill-count">{yearReports.length}</span>}</summary>
           {yearReports.length === 0 ? (
             <p className="muted">Nenhum ainda. <Link href={`/financeiro/petlove?ano=${year}&mes=${month}`} className="underline">Digitar um resumo</Link></p>
           ) : (
@@ -193,14 +198,15 @@ export default async function FinancePage({ searchParams }: PageProps<"/financei
                   </span>
                   <form action={deletePetloveReport}>
                     <input type="hidden" name="report_id" value={r.id} />
-                    <button className="link danger" aria-label={`Apagar resumo de ${r.period_kind === "year" ? r.year : MONTHS_FULL[r.month - 1]}`}>apagar</button>
+                    <button className="icon-button quiet" aria-label={`Apagar resumo de ${r.period_kind === "year" ? r.year : MONTHS_FULL[r.month - 1]}`}><Icon name="apagar" size={20} /></button>
                   </form>
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </details>
       </main>
+      <TabBar active="financeiro" />
     </>
   );
 }

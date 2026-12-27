@@ -1,7 +1,7 @@
 import { supabaseServer } from "@/lib/supabase";
 import { centsToInput } from "@/lib/pricing";
 import { saveSettings } from "../actions";
-import { ErrorBanner, Nav } from "../nav";
+import { ErrorBanner, Header, TabBar } from "../nav";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/configuracoes">) {
   const { erro, ok } = await searchParams;
@@ -11,9 +11,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
 
   return (
     <>
-      <Nav />
+      <Header title="Ajustes" back={{ href: "/mais", label: "Mais" }} />
       <main className="page narrow">
-        <h1>Ajustes</h1>
         <ErrorBanner message={erro as string | undefined} />
         {ok && <p className="notice">Salvo ✓</p>}
         <form action={saveSettings} className="card form">
@@ -50,6 +49,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
           <button className="primary">Salvar</button>
         </form>
       </main>
+      <TabBar active="mais" />
     </>
   );
 }

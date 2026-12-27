@@ -45,10 +45,11 @@ Tudo roda numa transação que termina em `ROLLBACK`: não fica nenhum dado. Sai
 - Financeiro: valores negativos e períodos inválidos recusados; o mesmo mês ou a mesma reserva do Petlove não entra duas vezes.
 - Anônimo não lê nem escreve nada; um usuário não vê nem altera dados de outro, nem lança hospedagem no cliente alheio.
 
-**Navegador (44 testes)**
+**Navegador (50 testes)**
 - Visitante nas rotas do painel vai para o login; senha errada; e-mail inexistente (mesma mensagem); Sair.
 - Cadastro mínimo e completo, editar, pets, excluir com confirmação.
 - Diárias 6, 7, 8, estadia longa, apagar, ordem, por estadia, ciclo de 3; mensagens de erro das travas.
+- Abas, busca e filtro de clientes, hospedagens em andamento, próximas e concluídas.
 - Calculadora (com grátis e valor corrigido), Financeiro do mês e do ano, reservas e resumos do Petlove digitados.
 - Botão do WhatsApp: com telefone (Web, número e mensagem), sem telefone, mensagem da próxima grátis, celular (`wa.me`).
 - Cartão do cliente sem cookie de login: carimbos, pets, histórico, não vaza dados, atualiza com o mesmo link,

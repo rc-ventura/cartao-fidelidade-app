@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { aiEnabled } from "@/lib/petlove-ai";
-import { Nav } from "../../nav";
+import { Header, TabBar } from "../../nav";
 import { PetloveImport } from "./petlove-import";
 
 export default async function PetlovePage({ searchParams }: PageProps<"/financeiro/petlove">) {
@@ -11,10 +10,8 @@ export default async function PetlovePage({ searchParams }: PageProps<"/financei
 
   return (
     <>
-      <Nav />
+      <Header title="Importar do Petlove" back={{ href: `/financeiro?ano=${year}&mes=${month}`, label: "Financeiro" }} />
       <main className="page narrow">
-        <Link href={`/financeiro?ano=${year}&mes=${month}`} className="muted small">← Financeiro</Link>
-        <h1>Importar do Petlove</h1>
         <p className="muted small">
           No Petlove, abra cada reserva em Reservas → Detalhes, tire print da parte com “Total a receber” e envie aqui
           (pode mandar vários). A tela Financeiro do Petlove só mostra o total desde o início, sem separar por mês.
@@ -25,6 +22,7 @@ export default async function PetlovePage({ searchParams }: PageProps<"/financei
         </p>
         <PetloveImport aiEnabled={aiEnabled()} defaultYear={year} defaultMonth={month} />
       </main>
+      <TabBar active="financeiro" />
     </>
   );
 }

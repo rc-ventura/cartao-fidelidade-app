@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("Acesso ao painel", () => {
-  for (const rota of ["/", "/clientes/novo", "/configuracoes"]) {
+  for (const rota of ["/", "/clientes/novo", "/hospedagens", "/financeiro", "/mais", "/configuracoes"]) {
     test(`visitante em ${rota} é mandado para o login`, async ({ page }) => {
       await page.goto(rota);
       await expect(page).toHaveURL(/\/login$/);
@@ -36,6 +36,7 @@ test.describe("Acesso ao painel", () => {
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
 
+    await page.getByRole("link", { name: "Mais" }).click();
     await page.getByRole("button", { name: "Sair" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/");

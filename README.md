@@ -22,6 +22,8 @@ cliente, para mandar no WhatsApp, que mostra os carimbos e quanto falta.
   só a função `public_card(token)` devolve o cartão daquele cliente.
 - **Calculadora de preço:** com o valor da diária em Ajustes, o formulário mostra diárias, grátis e total antes de
   registrar. O valor pode ser corrigido à mão e fica gravado na hospedagem (mudar o preço depois não altera o passado).
+- **Hospedagens:** lista do que está em andamento, das próximas e das concluídas, com valor. As abas ficam embaixo:
+  Clientes, Hospedagens, Financeiro e Mais (Ajustes, importar do Petlove e sair).
 - **Financeiro:** ganhos por mês e no ano, do app, do Petlove e o consolidado. Tudo entra no mês da **entrada**.
 - **Petlove:** envie prints dos Detalhes de cada reserva (Reservas → reserva → Detalhes) ou digite os valores. Conta o
   "Total a receber" (já sem a taxa); o código da reserva evita contar duas vezes. A tela Financeiro do Petlove só mostra

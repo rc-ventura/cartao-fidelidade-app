@@ -1,13 +1,12 @@
 import { createClient } from "../../actions";
-import { ErrorBanner, Nav } from "../../nav";
+import { ErrorBanner, Header, TabBar } from "../../nav";
 
 export default async function NewClient({ searchParams }: PageProps<"/clientes/novo">) {
   const { erro } = await searchParams;
   return (
     <>
-      <Nav />
+      <Header title="Novo cliente" back={{ href: "/", label: "Clientes" }} />
       <main className="page narrow">
-        <h1>Novo cliente</h1>
         <ErrorBanner message={erro as string | undefined} />
         <form action={createClient} className="card form">
           <label>
@@ -29,6 +28,7 @@ export default async function NewClient({ searchParams }: PageProps<"/clientes/n
           <button className="primary">Salvar</button>
         </form>
       </main>
+      <TabBar active="clientes" />
     </>
   );
 }
