@@ -76,50 +76,40 @@ select t.eq('padrão sem Ajustes: 7 diárias pagas', t.sum(:ana)->>'nights_per_r
 select t.eq('token do link tem 32 hex', (select public_token ~ '^[0-9a-f]{32}$' from clients where id = :ana), true);
 select t.eq('tokens são únicos entre clientes', (select count(distinct public_token) from clients), 2::bigint);
 
--- ===== 2. Regra do ciclo (por pet, N=7): 1 pet, N noites seguidas =====
--- Cada linha: noites -> (free_total, progress, missing, next_is_free)
+-- ===== 2. Regra do ciclo (por pet, N=7): 1 pet, uma única hospedagem =====
+-- A cada 7 diárias pagas vira 1 grátis em SALDO (nunca sai na mesma hospedagem).
+-- Cada linha: noites -> (earned = grátis ganhas, credits = saldo, prog = contador 0..6, miss, next)
 select t.admin();
 create function t.cycle(p_nights int) returns jsonb language plpgsql as $$
 declare c uuid := gen_random_uuid(); r jsonb;
 begin
   insert into clients (id, name) values (c, 'ciclo ' || p_nights);
   if p_nights > 0 then
-    -- estadias de até 60 noites para respeitar o limite de 90
-    declare d date := '2026-01-01'; n int := p_nights; chunk int;
-    begin
-      while n > 0 loop
-        chunk := least(n, 60);
-        insert into stays (client_id, check_in, check_out, pets_count) values (c, d, d + chunk, 1);
-        d := d + chunk + 1; n := n - chunk;
-      end loop;
-    end;
+    insert into stays (client_id, check_in, check_out, pets_count) values (c, '2026-01-01', date '2026-01-01' + p_nights, 1);
   end if;
   r := my_loyalty_summary(c)::jsonb;
-  return jsonb_build_object('free', r->'free_total', 'prog', r->'progress', 'miss', r->'missing', 'next', r->'next_is_free');
+  return jsonb_build_object('earned', r->'free_total', 'credits', r->'credits', 'prog', r->'progress', 'miss', r->'missing', 'next', r->'next_is_free');
 end $$;
 grant execute on function t.cycle(int) to public;
 select t.login(:rafael);
 
-select t.eq('1 diária',  t.cycle(1),  '{"free":0,"prog":1,"miss":6,"next":false}'::jsonb);
-select t.eq('6 diárias', t.cycle(6),  '{"free":0,"prog":6,"miss":1,"next":false}'::jsonb);
-select t.eq('7 diárias: a próxima já é grátis', t.cycle(7), '{"free":0,"prog":7,"miss":0,"next":true}'::jsonb);
-select t.eq('8 diárias: a 8ª foi grátis, ciclo zera', t.cycle(8), '{"free":1,"prog":0,"miss":7,"next":false}'::jsonb);
-select t.eq('9 diárias', t.cycle(9),  '{"free":1,"prog":1,"miss":6,"next":false}'::jsonb);
-select t.eq('15 diárias: próxima grátis de novo', t.cycle(15), '{"free":1,"prog":7,"miss":0,"next":true}'::jsonb);
-select t.eq('16 diárias: segunda grátis', t.cycle(16), '{"free":2,"prog":0,"miss":7,"next":false}'::jsonb);
-select t.eq('24 diárias: terceira grátis', t.cycle(24), '{"free":3,"prog":0,"miss":7,"next":false}'::jsonb);
+select t.eq('1 diária',  t.cycle(1),  '{"earned":0,"credits":0,"prog":1,"miss":6,"next":false}'::jsonb);
+select t.eq('6 diárias', t.cycle(6),  '{"earned":0,"credits":0,"prog":6,"miss":1,"next":false}'::jsonb);
+select t.eq('7 diárias: ganha 1 grátis em saldo, contador zera', t.cycle(7), '{"earned":1,"credits":1,"prog":0,"miss":7,"next":true}'::jsonb);
+select t.eq('8 diárias: saldo 1 + contador 1', t.cycle(8), '{"earned":1,"credits":1,"prog":1,"miss":6,"next":true}'::jsonb);
+select t.eq('10 diárias: saldo 1 + contador 3', t.cycle(10), '{"earned":1,"credits":1,"prog":3,"miss":4,"next":true}'::jsonb);
+select t.eq('14 diárias: saldo acumula 2', t.cycle(14), '{"earned":2,"credits":2,"prog":0,"miss":7,"next":true}'::jsonb);
+select t.eq('24 diárias: saldo 3 + contador 3', t.cycle(24), '{"earned":3,"credits":3,"prog":3,"miss":4,"next":true}'::jsonb);
 
--- ===== 3. Por pet vs por estadia =====
-select t.stay(:ana, '2026-10-01', '2026-10-04', 2);  -- 3 noites x 2 pets
+-- ===== 3. Por pet vs por estadia; saldo é usado na próxima hospedagem =====
+select t.stay(:ana, '2026-10-01', '2026-10-04', 2);  -- 3 noites x 2 pets = 6
 select t.eq('por pet: 3 noites x 2 pets = 6', t.sum(:ana)->>'total_nights', '6');
 select t.eq('por pet: faltam 1', t.sum(:ana)->>'missing', '1');
 select t.stay(:ana, '2026-11-10', '2026-11-11', 2);  -- +2 = 8
-select t.eq('por pet: 8 diárias, 1 grátis', t.sum(:ana)->>'free_total', '1');
-select t.eq('por pet: ciclo zerou', t.sum(:ana)->>'progress', '0');
-select t.eq('estadia 2: 2 diárias, 1 grátis e 1 paga',
-  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":1,"paid":1}'::jsonb);
-select t.eq('estadia 1: 6 diárias pagas, nenhuma grátis',
-  (t.sum(:ana)->'stays'->1)::jsonb - 'id', '{"check_in":"2026-10-01","check_out":"2026-10-04","nights":6,"free":0,"paid":6}'::jsonb);
+select t.eq('por pet: 8 diárias pagas => 1 grátis no saldo', t.sum(:ana)->>'credits', '1');
+select t.eq('por pet: contador em 1', t.sum(:ana)->>'progress', '1');
+select t.eq('a grátis ganha NÃO sai na mesma hospedagem',
+  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":0,"paid":2,"free_dates":[]}'::jsonb);
 select t.eq('histórico vem do mais novo para o mais antigo', (t.sum(:ana)->'stays'->0->>'check_in'), '2026-11-10');
 
 insert into settings (owner_id, count_mode) values (auth.uid(), 'stay');
@@ -128,25 +118,36 @@ select t.eq('por estadia: sem grátis ainda', t.sum(:ana)->>'free_total', '0');
 update settings set count_mode = 'pet' where owner_id = auth.uid();
 select t.eq('voltar para por pet recalcula o histórico', t.sum(:ana)->>'total_nights', '8');
 
--- ===== 4. Estadia longa que cruza ciclos =====
-select t.stay(:ana, '2026-12-01', '2026-12-21', 1);  -- +20 => 28 no total
-select t.eq('28 diárias => 3 grátis (8, 16, 24)', t.sum(:ana)->>'free_total', '3');
-select t.eq('28 diárias => 4 no ciclo atual', t.sum(:ana)->>'progress', '4');
-select t.eq('estadia longa: 2 grátis dentro dela',
-  (t.sum(:ana)->'stays'->0->>'free')::int, 2);
+-- Próxima hospedagem (2 pets, 2 noites = 4 diárias): o saldo abate a 1ª diária
+select t.stay(:ana, '2026-11-20', '2026-11-22', 2);
+select t.eq('próxima hospedagem usa o saldo: 1 grátis + 3 pagas',
+  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-20","check_out":"2026-11-22","nights":4,"free":1,"paid":3,"free_dates":["2026-11-20"]}'::jsonb);
+select t.eq('saldo gasto: zerou', t.sum(:ana)->>'credits', '0');
+select t.eq('contador segue com as pagas (1 + 3)', t.sum(:ana)->>'progress', '4');
+select t.eq('hospedagem anterior não muda', ((t.sum(:ana)->'stays'->1)::jsonb)->'free_dates', '[]'::jsonb);
+
+-- ===== 4. Estadia longa: ganha saldo, não gasta =====
+select t.stay(:ana, '2026-12-01', '2026-12-21', 1);  -- +20 pagas
+select t.eq('estadia longa: 24 pagas => 3 grátis no saldo', t.sum(:ana)->>'credits', '3');
+select t.eq('estadia longa: contador em 3', t.sum(:ana)->>'progress', '3');
+select t.eq('estadia longa: total de ganhas = 4', t.sum(:ana)->>'free_total', '4');
+select t.eq('estadia longa: nenhuma grátis dentro dela', (t.sum(:ana)->'stays'->0->>'free')::int, 0);
 
 -- ===== 5. Ordem e correções =====
 select t.stay(:ana, '2026-01-01', '2026-01-02', 1);   -- lançada depois, mas é a mais antiga
-select t.eq('hospedagem antiga lançada depois entra na ordem certa', t.sum(:ana)->>'total_nights', '29');
-select t.eq('...e o ciclo é recalculado pela data de entrada', t.sum(:ana)->>'free_total', '3');
+select t.eq('hospedagem antiga lançada depois entra na ordem certa', t.sum(:ana)->>'total_nights', '33');
+select t.eq('...e o saldo é recalculado pela data de entrada', t.sum(:ana)->>'credits', '3');
+select t.eq('...e o contador também', t.sum(:ana)->>'progress', '4');
 delete from stays where client_id = :ana and check_in = '2026-12-01';
-select t.eq('apagar hospedagem recalcula (29 - 20 = 9)', t.sum(:ana)->>'total_nights', '9');
-select t.eq('apagar hospedagem recalcula as grátis', t.sum(:ana)->>'free_total', '1');
+select t.eq('apagar hospedagem recalcula (33 - 20 = 13)', t.sum(:ana)->>'total_nights', '13');
+select t.eq('apagar hospedagem recalcula o saldo', t.sum(:ana)->>'credits', '0');
+select t.eq('apagar hospedagem recalcula o contador', t.sum(:ana)->>'progress', '5');
 
 -- ===== 6. Configurações =====
 update settings set nights_per_reward = 3 where owner_id = auth.uid();
-select t.eq('N=3 muda o ciclo para 4: 9 diárias => 2 grátis', t.sum(:ana)->>'free_total', '2');
-select t.eq('N=3: faltam 2 no ciclo (9 % 4 = 1)', t.sum(:ana)->>'missing', '2');
+select t.eq('N=3: ganha uma grátis a cada 3 pagas (3 ganhas, 1 de saldo)', t.sum(:ana)->>'free_total', '3');
+select t.eq('N=3: saldo restante 1', t.sum(:ana)->>'credits', '1');
+select t.eq('N=3: faltam 1 no contador (2/3)', t.sum(:ana)->>'missing', '1');
 update settings set nights_per_reward = 7, business_name = 'Pet da Ana' where owner_id = auth.uid();
 select t.eq('nome do negócio aparece no cartão', t.sum(:ana)->>'business_name', 'Pet da Ana');
 select t.throws('N=0 é recusado', 'update settings set nights_per_reward = 0', '23514');
@@ -180,7 +181,7 @@ select public_token as tok from clients where id = :ana \gset
 select t.anon();
 select t.eq('link: token certo devolve o cartão', public_card(:'tok')->>'client_name', 'Ana Souza');
 select t.eq('link: mostra os pets', (public_card(:'tok')::jsonb)->'pets', '["Thor","Mel"]'::jsonb);
-select t.eq('link: números batem com o painel', public_card(:'tok')->>'total_nights', '10');
+select t.eq('link: números batem com o painel', public_card(:'tok')->>'total_nights', '14');
 select t.eq('link: não vaza o telefone', (public_card(:'tok')::jsonb)::text like '%98765%', false);
 select t.eq('link: não vaza observações', (public_card(:'tok')::jsonb)::text like '%segredo-interno%', false);
 select t.eq('link: não vaza o token nem o dono', (public_card(:'tok')::jsonb)::text like '%' || :'tok' || '%' or (public_card(:'tok')::jsonb)::text like '%owner%', false);
@@ -218,7 +219,7 @@ delete from clients where id = :ana;
 delete from stays where client_id = :ana;
 select t.admin();
 select t.eq('intruso não conseguiu alterar o cliente', (select name from clients where id = :ana), 'Ana Souza');
-select t.eq('intruso não conseguiu apagar as hospedagens', (select count(*) from stays where client_id = :ana), 4::bigint);
+select t.eq('intruso não conseguiu apagar as hospedagens', (select count(*) from stays where client_id = :ana), 5::bigint);
 
 -- ===== 12. Painel do Rafael =====
 select t.login(:rafael);

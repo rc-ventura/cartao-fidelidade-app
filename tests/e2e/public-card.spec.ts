@@ -1,6 +1,6 @@
 import { test, expect, type Browser } from "@playwright/test";
 import {
-  addStay, createClient, deleteClient, expectStay, publicLink, setSettings, uniqueName, DEFAULTS,
+  addStay, createClient, deleteClient, expectStay, giftMissing, giftReady, publicLink, setSettings, uniqueName, DEFAULTS,
 } from "./helpers";
 
 // O cliente abre o link sem login: contexto novo e SEM a sessão do cuidador.
@@ -31,10 +31,10 @@ test.describe("Cartão do cliente (link público)", () => {
     expect(resp?.status()).toBe(200);
     expect(await ctx.cookies(), "o cliente não pode ter cookie de login").toHaveLength(0);
     await expect(cli).toHaveURL(link);
-    await expect(cli.getByRole("heading", { name: /Olá, E2E!/ })).toBeVisible();
-    await expect(cli.getByText("Cartão de Thor e Mel")).toBeVisible();
-    await expect(cli.getByRole("img", { name: "6 de 7 carimbos" })).toBeVisible();
-    await expect(cli.getByText("Faltam 1 diária para a grátis")).toBeVisible();
+    await expect(cli.getByRole("heading", { name: /Olá, E2E/ })).toBeVisible();
+    await expect(cli.getByText("Thor · Mel")).toBeVisible();
+    await expect(cli.getByRole("progressbar", { name: "6 de 7 diárias" })).toBeVisible();
+    await giftMissing(cli, 1);
     await expect(cli.getByText("01/10/2026 → 04/10/2026")).toBeVisible();
     await expect(cli.getByText("6 diárias")).toBeVisible();
     await ctx.close();
@@ -57,13 +57,33 @@ test.describe("Cartão do cliente (link público)", () => {
     await deleteClient(page, url);
   });
 
+  test("o histórico marca em qual estadia e em qual noite saiu a diária grátis", async ({ page, browser }) => {
+    const url = await createClient(page, { name: uniqueName("pub-hist"), pets: "Thor, Mel" });
+    await addStay(page, { from: "2026-10-01", to: "2026-10-04", pets: 2 }); // 6
+    await expectStay(page, "2026-10-01", "2026-10-04");
+    await addStay(page, { from: "2026-11-10", to: "2026-11-12", pets: 2 }); // +4 = 10 pagas: saldo 1, contador 3
+    await expectStay(page, "2026-11-10", "2026-11-12");
+    await addStay(page, { from: "2026-12-01", to: "2026-12-03", pets: 2 }); // 4: usa o saldo na noite de 01/12
+    await expectStay(page, "2026-12-01", "2026-12-03");
+    const { ctx, page: cli } = await comoCliente(browser, await publicLink(page));
+    const estadia = cli.getByRole("listitem").filter({ hasText: "01/12/2026 → 03/12/2026" });
+    await expect(estadia).toContainText("4 diárias");
+    await expect(estadia).toContainText("🎁 01/12");
+    await expect(cli.getByRole("listitem").filter({ hasText: "10/11/2026" })).not.toContainText("🎁");
+    await expect(cli.getByRole("listitem").filter({ hasText: "01/10/2026" })).not.toContainText("grátis");
+    // 13 pagas no total: 1 grátis já usada em dezembro, contador em 6
+    await expect(cli.getByRole("progressbar", { name: "6 de 7 diárias" })).toBeVisible();
+    await ctx.close();
+    await deleteClient(page, url);
+  });
+
   test("a próxima diária grátis aparece para o cliente", async ({ page, browser }) => {
     const url = await createClient(page, { name: uniqueName("pub-gratis"), pets: "Thor" });
     await addStay(page, { from: "2026-10-01", to: "2026-10-08", pets: 1 });
     await expectStay(page, "2026-10-01", "2026-10-08");
     const { ctx, page: cli } = await comoCliente(browser, await publicLink(page));
-    await expect(cli.getByText("Sua próxima diária é grátis!")).toBeVisible();
-    await expect(cli.getByRole("img", { name: "7 de 7 carimbos" })).toBeVisible();
+    await giftReady(cli);
+    await expect(cli.getByRole("progressbar", { name: "0 de 7 diárias" })).toBeVisible();
     await ctx.close();
     await deleteClient(page, url);
   });
@@ -72,12 +92,12 @@ test.describe("Cartão do cliente (link público)", () => {
     const url = await createClient(page, { name: uniqueName("pub-live"), pets: "Thor" });
     const link = await publicLink(page);
     const { ctx, page: cli } = await comoCliente(browser, link);
-    await expect(cli.getByText("Faltam 7 diárias para a grátis")).toBeVisible();
+    await giftMissing(cli, 7);
 
     await addStay(page, { from: "2026-10-01", to: "2026-10-04", pets: 1 });
     await expectStay(page, "2026-10-01", "2026-10-04");
     await cli.reload();
-    await expect(cli.getByText("Faltam 4 diárias para a grátis")).toBeVisible();
+    await giftMissing(cli, 4);
     await ctx.close();
     await deleteClient(page, url);
   });
