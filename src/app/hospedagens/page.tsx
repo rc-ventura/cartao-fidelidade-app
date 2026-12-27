@@ -56,7 +56,7 @@ export default async function StaysPage({ searchParams }: PageProps<"/hospedagen
                     </span>
                     <span className="item-foot">
                       <span>{formatDate(s.check_in)} → {formatDate(s.check_out)}</span>
-                      {amount == null ? <span className="muted">sem valor</span> : <strong>{formatBRL(amount)}</strong>}
+                      {amount == null ? <span className="muted">sem valor</span> : <span>{s.payment_status === "paid" ? <span className="muted">pago ✓ </span> : s.payment_status === "open" ? <span className="muted">a receber </span> : null}<strong>{formatBRL(amount)}</strong></span>}
                     </span>
                   </Link>
                 </li>

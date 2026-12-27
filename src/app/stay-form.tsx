@@ -11,11 +11,12 @@ type Props = {
   mode: CountModeLike;
   nightsPerReward: number;
   rateCents: number; // valor da diária (Ajustes); 0 = não definido
+  canCharge: boolean; // Mercado Pago configurado
   history: { check_in: string; nights: number }[];
 };
 
 /** Formulário de nova hospedagem com a calculadora: mostra diárias, grátis e o preço antes de salvar. */
-export function StayForm({ clientId, today, defaultPets, mode, nightsPerReward, rateCents, history }: Props) {
+export function StayForm({ clientId, today, defaultPets, mode, nightsPerReward, rateCents, canCharge, history }: Props) {
   const [checkIn, setCheckIn] = useState(today);
   const [checkOut, setCheckOut] = useState("");
   const [pets, setPets] = useState(defaultPets);
@@ -84,6 +85,11 @@ export function StayForm({ clientId, today, defaultPets, mode, nightsPerReward, 
         Observação
         <input name="notes" placeholder="opcional" />
       </label>
+      {canCharge && (
+        <label className="inline full">
+          <input type="checkbox" name="charge" defaultChecked /> Cobrar pelo app (Pix ou cartão)
+        </label>
+      )}
       <button className="primary full">Registrar</button>
     </form>
   );

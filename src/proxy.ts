@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Renova a sessão do Supabase e protege o painel.
-// Rotas livres: /login e /c/<token> (cartão público do cliente).
+// Rotas livres: /login, /c/<token> (cartão público do cliente) e o aviso de pagamento do Mercado Pago.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const isPublic = path === "/login" || path.startsWith("/c/");
+  const isPublic = path === "/login" || path.startsWith("/c/") || path === "/api/mercadopago";
 
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();

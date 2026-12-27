@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase";
 import { parseBRL } from "@/lib/pricing";
+import { createCheckout, paymentsEnabled } from "@/lib/mercado-pago";
+import { payOptions } from "@/lib/payments";
+import { siteOrigin } from "@/lib/site";
+import { formatDate, type Card } from "@/lib/types";
 import { normalizeCode, readPetlovePrint, type PeriodDraft } from "@/lib/petlove-ai";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -112,6 +116,10 @@ export async function addStay(form: FormData) {
     fail(`/clientes/${id}`, msg);
   }
   if (amount === null) await fillAmount(supabase, id, stay.id);
+  if (form.get("charge") && paymentsEnabled()) {
+    // sem valor (ou grátis) não há o que cobrar: fica sem cobrança
+    await supabase.from("stays").update({ payment_status: "open" }).eq("id", stay.id).gt("amount_cents", 0);
+  }
   revalidatePath(`/clientes/${id}`);
   revalidatePath("/financeiro");
 }
@@ -133,10 +141,54 @@ export async function updateStayAmount(form: FormData) {
   const amount = parseBRL(typed);
   if (typed && amount === null) fail(`/clientes/${id}`, "Valor inválido. Use, por exemplo, 150,00.");
   const supabase = await supabaseServer();
+  if (!amount && paymentsEnabled()) {
+    // tirar o valor encerra a cobrança em aberto
+    await supabase.from("stays").update({ payment_status: "none" }).eq("id", str(form, "stay_id")).eq("payment_status", "open");
+  }
   const { error } = await supabase.from("stays").update({ amount_cents: amount }).eq("id", str(form, "stay_id"));
   if (error) fail(`/clientes/${id}`, "Não foi possível salvar o valor.");
   revalidatePath(`/clientes/${id}`);
   revalidatePath("/financeiro");
+}
+
+/** Cuidador: cobrar pelo app, marcar como paga (dinheiro, Pix direto) ou voltar atrás. */
+export async function setStayPayment(form: FormData) {
+  const id = str(form, "client_id");
+  const to = str(form, "to");
+  if (to !== "none" && to !== "open" && to !== "paid") return;
+  const supabase = await supabaseServer();
+  const { error } = await supabase
+    .from("stays")
+    .update({ payment_status: to, paid_at: to === "paid" ? new Date().toISOString() : null, paid_via: to === "paid" ? "manual" : null })
+    .eq("id", str(form, "stay_id"));
+  if (error) fail(`/clientes/${id}`, error.code === "23514" ? "Preencha o valor antes de cobrar." : "Não foi possível mudar o pagamento.");
+  revalidatePath(`/clientes/${id}`);
+}
+
+/** Cliente (sem login): abre a página do Mercado Pago. O valor vem sempre do banco, nunca do navegador. */
+export async function payStay(form: FormData) {
+  const token = str(form, "token");
+  if (!/^[0-9a-f]{32}$/.test(token) || !paymentsEnabled()) return;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.rpc("public_card", { p_token: token });
+  const stay = (data as Card | null)?.stays.find((s) => s.id === str(form, "stay_id"));
+  const option = payOptions(stay?.charge_cents ?? 0, stay?.received_cents ?? 0).find((o) => o.part === str(form, "part"));
+  if (!stay || !option) redirect(`/c/${token}`); // já paga ou mudou: mostra o cartão atualizado
+
+  let url: string;
+  try {
+    url = await createCheckout({
+      stayId: stay.id,
+      title: `Hospedagem ${formatDate(stay.check_in)} a ${formatDate(stay.check_out)}${option.part === "half" ? " (50%)" : option.part === "rest" ? " (restante)" : ""}`,
+      cents: option.cents,
+      origin: await siteOrigin(),
+      token,
+    });
+  } catch (e) {
+    console.error("Mercado Pago: não abriu a cobrança", e instanceof Error ? e.message : "");
+    redirect(`/c/${token}?pagamento=indisponivel`);
+  }
+  redirect(url);
 }
 
 export async function deleteStay(form: FormData) {

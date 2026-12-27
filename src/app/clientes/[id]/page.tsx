@@ -1,9 +1,10 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { paymentsEnabled } from "@/lib/mercado-pago";
+import { siteOrigin } from "@/lib/site";
 import { supabaseServer } from "@/lib/supabase";
 import { formatDate, formatDay, plural, type Card } from "@/lib/types";
 import { centsToInput, formatBRL } from "@/lib/pricing";
-import { addPet, deleteClient, deletePet, deleteStay, updateClient, updateStayAmount } from "../../actions";
+import { addPet, deleteClient, deletePet, deleteStay, setStayPayment, updateClient, updateStayAmount } from "../../actions";
 import { StayForm } from "../../stay-form";
 import { CopyButton } from "../../copy-button";
 import { WhatsAppButton } from "../../whatsapp-button";
@@ -11,15 +12,14 @@ import { Icon } from "../../icons";
 import { Avatar, ErrorBanner, Header, TabBar } from "../../nav";
 import { Hero } from "../../reward";
 
-// Endereço do link que vai para o cliente. Precisa ser o site PÚBLICO: as prévias da Vercel (…-git-…vercel.app)
-// pedem login da Vercel, então preferimos o domínio de produção, mesmo quando o painel é aberto numa prévia.
-async function siteOrigin() {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  return `${proto}://${host}`;
+function StayPayment({ clientId, stayId, to, children }: { clientId: string; stayId: string; to: "none" | "open" | "paid"; children: string }) {
+  return (
+    <form action={setStayPayment}>
+      <input type="hidden" name="client_id" value={clientId} />
+      <input type="hidden" name="stay_id" value={stayId} />
+      <button name="to" value={to} className="link">{children}</button>
+    </form>
+  );
 }
 
 export default async function ClientPage({ params, searchParams }: PageProps<"/clientes/[id]">) {
@@ -52,6 +52,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   const amountOf = new Map<string, number | null>(
     ((amounts ?? []) as { id: string; amount_cents: number | null }[]).map((a) => [a.id, a.amount_cents]),
   );
+  const canCharge = paymentsEnabled();
   const rateCents: number = settings?.daily_rate_cents ?? 0;
 
   return (
@@ -86,6 +87,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             mode={card.count_mode}
             nightsPerReward={card.nights_per_reward}
             rateCents={rateCents}
+            canCharge={canCharge}
             history={stays.map((st) => ({ check_in: st.check_in, nights: st.nights }))}
           />
         </section>
@@ -104,6 +106,11 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                         <span key={d} className="chip gift" title="Diária grátis">🎁 {formatDay(d)}</span>
                       ))}
                       {st.free > 0 && <span className="chip">cobrar {st.paid}</span>}
+                      {st.payment_status === "paid" && <span className="chip ok">pago ✓</span>}
+                      {st.payment_status === "open" && <span className="chip">aguardando pagamento</span>}
+                      {st.payment_status !== "paid" && (st.received_cents ?? 0) > 0 && (
+                        <span className="chip ok">recebido {formatBRL(st.received_cents!)}</span>
+                      )}
                     </span>
                     <details className="amount">
                       <summary>
@@ -122,6 +129,14 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                         />
                         <button className="button">Salvar</button>
                       </form>
+                      {canCharge && (
+                        <div className="row wrap">
+                          {(st.payment_status ?? "none") === "none" && (amountOf.get(st.id) ?? 0) > 0 && <StayPayment clientId={id} stayId={st.id} to="open">cobrar pelo app</StayPayment>}
+                          {st.payment_status !== "paid" && <StayPayment clientId={id} stayId={st.id} to="paid">marcar como pago</StayPayment>}
+                          {st.payment_status === "open" && <StayPayment clientId={id} stayId={st.id} to="none">não cobrar</StayPayment>}
+                          {st.payment_status === "paid" && <StayPayment clientId={id} stayId={st.id} to="none">desfazer pago</StayPayment>}
+                        </div>
+                      )}
                     </details>
                   </span>
                   <form action={deleteStay}>

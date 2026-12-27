@@ -8,6 +8,10 @@ export type Stay = {
   free: number; // diárias grátis dentro da estadia
   paid: number; // diárias a cobrar
   free_dates: string[]; // noites em que caiu a diária grátis
+  // Pagamento pelo app (ausentes se o banco ainda não tem a migração)
+  payment_status?: "none" | "open" | "paid";
+  charge_cents?: number | null; // total da cobrança em aberto
+  received_cents?: number; // quanto já entrou pelo Mercado Pago
 };
 
 export type Card = {

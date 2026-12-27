@@ -109,7 +109,7 @@ select t.stay(:ana, '2026-11-10', '2026-11-11', 2);  -- +2 = 8
 select t.eq('por pet: 8 diárias pagas => 1 grátis no saldo', t.sum(:ana)->>'credits', '1');
 select t.eq('por pet: contador em 1', t.sum(:ana)->>'progress', '1');
 select t.eq('a grátis ganha NÃO sai na mesma hospedagem',
-  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":0,"paid":2,"free_dates":[]}'::jsonb);
+  (t.sum(:ana)->'stays'->0)::jsonb - 'id' - 'payment_status' - 'charge_cents' - 'received_cents', '{"check_in":"2026-11-10","check_out":"2026-11-11","nights":2,"free":0,"paid":2,"free_dates":[]}'::jsonb);
 select t.eq('histórico vem do mais novo para o mais antigo', (t.sum(:ana)->'stays'->0->>'check_in'), '2026-11-10');
 
 insert into settings (owner_id, count_mode) values (auth.uid(), 'stay');
@@ -121,7 +121,7 @@ select t.eq('voltar para por pet recalcula o histórico', t.sum(:ana)->>'total_n
 -- Próxima hospedagem (2 pets, 2 noites = 4 diárias): o saldo abate a 1ª diária
 select t.stay(:ana, '2026-11-20', '2026-11-22', 2);
 select t.eq('próxima hospedagem usa o saldo: 1 grátis + 3 pagas',
-  (t.sum(:ana)->'stays'->0)::jsonb - 'id', '{"check_in":"2026-11-20","check_out":"2026-11-22","nights":4,"free":1,"paid":3,"free_dates":["2026-11-20"]}'::jsonb);
+  (t.sum(:ana)->'stays'->0)::jsonb - 'id' - 'payment_status' - 'charge_cents' - 'received_cents', '{"check_in":"2026-11-20","check_out":"2026-11-22","nights":4,"free":1,"paid":3,"free_dates":["2026-11-20"]}'::jsonb);
 select t.eq('saldo gasto: zerou', t.sum(:ana)->>'credits', '0');
 select t.eq('contador segue com as pagas (1 + 3)', t.sum(:ana)->>'progress', '4');
 select t.eq('hospedagem anterior não muda', ((t.sum(:ana)->'stays'->1)::jsonb)->'free_dates', '[]'::jsonb);
@@ -281,6 +281,59 @@ select t.eq('intruso grava o próprio mês sem bater no do Rafael', (select coun
 select t.admin();
 select t.eq('intruso não alterou nem apagou os prints do Rafael', (select sum(net_cents) from petlove_reports where owner_id = :rafael), 1123356::bigint);
 select t.eq('intruso não alterou nem apagou as reservas do Rafael', (select sum(net_cents) from petlove_bookings where owner_id = :rafael), 45000::bigint);
+
+-- ===== Pagamentos (Mercado Pago) =====
+create function t.server() returns void language plpgsql as $$
+begin perform set_config('role', 'service_role', true); end $$;
+grant execute on function t.server() to public;
+select t.login(:rafael);
+insert into clients (id, name) values ('00000000-0000-0000-0000-0000000000f1', 'Paga');
+insert into stays (id, client_id, check_in, check_out, amount_cents, payment_status) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000f1', '2030-01-01', '2030-01-03', 16000, 'open'),
+  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000f1', '2030-02-01', '2030-02-03', 16000, default);
+select t.eq('hospedagem nasce sem cobrança', (select payment_status from stays where id = '00000000-0000-0000-0000-0000000000a2'), 'none');
+select t.throws('cobrar sem valor é recusado', $$insert into stays (client_id, check_in, check_out, payment_status) values ('00000000-0000-0000-0000-0000000000f1', '2030-03-01', '2030-03-02', 'open')$$, '23514');
+select t.throws('situação inventada é recusada', $$update stays set payment_status = 'x' where id = '00000000-0000-0000-0000-0000000000a1'$$, '23514');
+select t.throws('nem o cuidador logado registra pagamento', $$select record_payment('1', '00000000-0000-0000-0000-0000000000a1', 'approved', 'pix', 16000, 0)$$, '42501');
+select t.throws('nem o cuidador logado grava na tabela de pagamentos', $$insert into payments (owner_id, mp_payment_id, status, amount_cents) values (auth.uid(), '1', 'approved', 1)$$, '42501');
+select public_token as tok from clients where id = '00000000-0000-0000-0000-0000000000f1' \gset
+select t.anon();
+select t.throws('anônimo não registra pagamento', $$select record_payment('1', '00000000-0000-0000-0000-0000000000a1', 'approved', 'pix', 16000, 0)$$, '42501');
+select t.throws('anônimo não lê pagamentos', 'select * from payments', '42501');
+select t.eq('link público mostra o valor só da cobrança em aberto', (select string_agg(coalesce(x ->> 'charge_cents', '-'), ',') from json_array_elements(public_card(:'tok') -> 'stays') x), '-,16000');
+select t.server();
+select t.eq('pagamento pendente não quita', record_payment('p1', '00000000-0000-0000-0000-0000000000a1', 'pending', 'bank_transfer', 16000, 0), 'open');
+select t.eq('recusado não quita', record_payment('p2', '00000000-0000-0000-0000-0000000000a1', 'rejected', 'credit_card', 16000, 0), 'open');
+select t.eq('valor menor que o total não quita', record_payment('p3', '00000000-0000-0000-0000-0000000000a1', 'approved', 'credit_card', 15999, 0), 'open');
+select t.eq('hospedagem inexistente é ignorada', record_payment('p9', gen_random_uuid(), 'approved', 'credit_card', 1, 0), 'unknown');
+select record_payment('p3', '00000000-0000-0000-0000-0000000000a1', 'refunded', 'credit_card', 15999, 15999);
+select t.eq('valor inteiro aprovado quita', record_payment('p1', '00000000-0000-0000-0000-0000000000a1', 'approved', 'bank_transfer', 16000, 0), 'paid');
+select t.eq('aviso repetido não muda nada', record_payment('p1', '00000000-0000-0000-0000-0000000000a1', 'approved', 'bank_transfer', 16000, 0), 'paid');
+select t.eq('o mesmo pagamento não vale para outra hospedagem', record_payment('p1', '00000000-0000-0000-0000-0000000000a2', 'approved', 'bank_transfer', 16000, 0), 'none');
+select t.eq('estorno parcial continua paga', record_payment('p1', '00000000-0000-0000-0000-0000000000a1', 'approved', 'bank_transfer', 16000, 1000), 'paid');
+select t.eq('estorno total desfaz sem cobrar de novo', record_payment('p1', '00000000-0000-0000-0000-0000000000a1', 'refunded', 'bank_transfer', 16000, 16000), 'none');
+-- 50% agora, 50% depois
+select t.login(:rafael);
+insert into stays (id, client_id, check_in, check_out, amount_cents, payment_status) values
+  ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000f1', '2030-04-01', '2030-04-03', 16001, 'open');
+select t.server();
+select t.eq('metade paga: continua em aberto', record_payment('h1', '00000000-0000-0000-0000-0000000000a3', 'approved', 'bank_transfer', 8001, 0), 'open');
+select t.anon();
+select t.eq('o cartão mostra quanto já entrou', (public_card(:'tok') -> 'stays' -> 0 ->> 'received_cents'), '8001');
+select t.server();
+select t.eq('a mesma metade avisada de novo não soma duas vezes', record_payment('h1', '00000000-0000-0000-0000-0000000000a3', 'approved', 'bank_transfer', 8001, 0), 'open');
+select t.eq('as duas metades quitam', record_payment('h2', '00000000-0000-0000-0000-0000000000a3', 'approved', 'credit_card', 8000, 0), 'paid');
+select t.eq('estorno de uma metade: deixa de estar paga', record_payment('h2', '00000000-0000-0000-0000-0000000000a3', 'refunded', 'credit_card', 8000, 8000), 'none');
+select t.login(:rafael);
+update stays set payment_status = 'paid', paid_via = 'manual' where id = '00000000-0000-0000-0000-0000000000a2';
+select t.eq('cuidador vê os pagamentos dele', (select count(*) from payments), 5::bigint);
+select t.server();
+select t.eq('estorno não mexe no que foi marcado à mão', record_payment('p5', '00000000-0000-0000-0000-0000000000a2', 'refunded', 'credit_card', 16000, 16000), 'paid');
+select t.login(:intruso);
+select t.eq('intruso não vê pagamentos do Rafael', (select count(*) from payments), 0::bigint);
+select t.login(:rafael);
+delete from stays where id = '00000000-0000-0000-0000-0000000000a1';
+select t.eq('apagar a hospedagem mantém o registro do pagamento', (select count(*) from payments where stay_id is null), 3::bigint);
 
 select t.admin();
 \echo

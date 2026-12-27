@@ -120,6 +120,7 @@ details.card[open] > summary::after { transform: rotate(225deg); margin-top: 4px
 
 .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); white-space: nowrap; }
 .chip.gift { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; }
+.chip.ok { background: var(--ok-soft); border-color: transparent; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
 .actions > :last-child { grid-column: 1 / -1; }
 .stay-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

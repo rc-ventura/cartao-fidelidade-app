@@ -131,7 +131,13 @@ begin
 
     v_stays := jsonb_build_object(
       'id', r.id, 'check_in', r.check_in, 'check_out', r.check_out,
-      'nights', r.units, 'free', v_free, 'paid', v_paid, 'free_dates', v_dates) || '[]'::jsonb
+      'nights', r.units, 'free', v_free, 'paid', v_paid, 'free_dates', v_dates,
+      'payment_status', r.payment_status,
+      -- o valor só vai para o link público enquanto há cobrança em aberto
+      'charge_cents', case when r.payment_status = 'open' then r.amount_cents end,
+      -- quanto já entrou pelo Mercado Pago (o cliente pode pagar metade e depois o resto)
+      'received_cents', (select coalesce(sum(pg.amount_cents - pg.refunded_cents), 0)
+                           from payments pg where pg.stay_id = r.id and pg.status = 'approved')) || '[]'::jsonb
       || v_stays;  -- mais recente primeiro
   end loop;
 
@@ -244,3 +250,81 @@ alter table petlove_bookings enable row level security;
 drop policy if exists owner_all on petlove_bookings;
 create policy owner_all on petlove_bookings for all to authenticated
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+-- ===== Pagamentos (também em supabase/migrations/2026-12-27_pagamentos.sql) =====
+
+-- Situação do pagamento da hospedagem:
+--   none = sem cobrança pelo app (padrão, vale para todas as hospedagens antigas)
+--   open = o cliente vê o botão "Pagar" no cartão dele
+--   paid = paga (pelo Mercado Pago ou marcada à mão pelo cuidador)
+alter table stays add column if not exists payment_status text not null default 'none';
+alter table stays add column if not exists paid_at timestamptz;
+alter table stays add column if not exists paid_via text;
+do $$ begin
+  alter table stays add constraint stays_payment_status_ok check (payment_status in ('none', 'open', 'paid'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table stays add constraint stays_paid_via_ok check (paid_via is null or paid_via in ('manual', 'mercado_pago'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  -- só dá para cobrar uma hospedagem com valor
+  alter table stays add constraint stays_open_needs_amount check (payment_status <> 'open' or coalesce(amount_cents, 0) > 0);
+exception when duplicate_object then null; end $$;
+
+-- Pagamentos do Mercado Pago (um por pagamento de lá). Só o servidor grava; o cuidador só lê os dele.
+-- Não guarda dados do pagador nem do cartão.
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  stay_id uuid references stays(id) on delete set null, -- apagar a hospedagem não apaga o registro do pagamento
+  mp_payment_id text not null unique,
+  status text not null,                                 -- approved, pending, rejected, refunded...
+  method text,                                          -- bank_transfer (Pix), credit_card, debit_card...
+  amount_cents int not null check (amount_cents >= 0),
+  refunded_cents int not null default 0 check (refunded_cents >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists payments_stay_idx on payments(stay_id);
+revoke all on table payments from anon, authenticated;
+grant select on table payments to authenticated;
+alter table payments enable row level security;
+drop policy if exists owner_read on payments;
+create policy owner_read on payments for select to authenticated using (owner_id = auth.uid());
+
+-- Grava o que o Mercado Pago informou e atualiza a hospedagem. Pode ser chamada várias vezes com o mesmo pagamento.
+-- O cliente pode pagar tudo ou 50% + 50%: os aprovados somam, e só o valor INTEIRO marca como paga.
+create or replace function record_payment(
+  p_payment_id text, p_stay_id uuid, p_status text, p_method text, p_amount_cents int, p_refunded_cents int)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  s stays;
+  v_net bigint;
+begin
+  select * into s from stays where id = p_stay_id for update;
+  if not found then return 'unknown'; end if;
+
+  insert into payments (owner_id, stay_id, mp_payment_id, status, method, amount_cents, refunded_cents)
+  values (s.owner_id, s.id, p_payment_id, p_status, p_method, p_amount_cents, coalesce(p_refunded_cents, 0))
+  on conflict (mp_payment_id) do update
+    set status = excluded.status, method = excluded.method, amount_cents = excluded.amount_cents,
+        refunded_cents = excluded.refunded_cents, updated_at = now()
+    where payments.stay_id = excluded.stay_id;
+
+  select coalesce(sum(amount_cents - refunded_cents), 0) into v_net
+    from payments where stay_id = s.id and status = 'approved';
+
+  if s.payment_status <> 'paid' and s.amount_cents > 0 and v_net >= s.amount_cents then
+    update stays set payment_status = 'paid', paid_at = now(), paid_via = 'mercado_pago' where id = s.id;
+    return 'paid';
+  end if;
+  -- estorno de um pagamento: deixa de estar paga, sem cobrar de novo sozinho (o cuidador decide)
+  if s.payment_status = 'paid' and s.paid_via = 'mercado_pago' and v_net < s.amount_cents
+     and p_status in ('refunded', 'charged_back') then
+    update stays set payment_status = 'none', paid_at = null, paid_via = null where id = s.id;
+    return 'none';
+  end if;
+  return s.payment_status;
+end $$;
+revoke all on function record_payment(text, uuid, text, text, int, int) from public, anon, authenticated;
+grant execute on function record_payment(text, uuid, text, text, int, int) to service_role;

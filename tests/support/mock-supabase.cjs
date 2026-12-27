@@ -28,13 +28,15 @@ function subFrom(req) {
     return null;
   }
 }
+// chave secreta de mentira (SUPABASE_SECRET_KEY=mock-secret): papel service_role
+const isServer = (req) => req.headers.authorization === "Bearer mock-secret";
 const q = (s) => '"' + s.split('"').join('""') + '"';
 
-async function asRole(sub, fn) {
+async function asRole(sub, fn, server = false) {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    await c.query(`set local role ${sub ? "authenticated" : "anon"}`);
+    await c.query(`set local role ${server ? "service_role" : sub ? "authenticated" : "anon"}`);
     if (sub) await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]);
     const r = await fn(c);
     await c.query("commit");
@@ -52,9 +54,9 @@ function where(params, vals) {
   for (const [k, v] of params) {
     if (["select", "order", "on_conflict", "columns", "limit"].includes(k)) continue;
     const [op, ...rest] = v.split(".");
-    if (op !== "eq") throw new Error("op " + op);
+    if (op !== "eq" && op !== "gt") throw new Error("op " + op);
     vals.push(rest.join("."));
-    parts.push(`${q(k)} = $${vals.length}`);
+    parts.push(`${q(k)} ${op === "gt" ? ">" : "="} $${vals.length}`);
   }
   return parts.length ? " where " + parts.join(" and ") : "";
 }
@@ -125,7 +127,7 @@ http
           return (await c.query(sql, vals)).rows;
         }
         if (req.method === "DELETE") return (await c.query(`delete from ${t}` + where(url.searchParams, vals) + " returning *", vals)).rows;
-      });
+      }, isServer(req));
       if (single && Array.isArray(out)) {
         if (out.length === 1) return send(200, out[0]);
         return send(406, { code: "PGRST116", message: "0 rows", details: "", hint: null });
